@@ -357,7 +357,7 @@ export default function App() {
         </div>
       )}
 
-      <Workspace />
+      <Workspace requestConfirm={requestConfirm} />
 
       <footer className="statusbar">{status}</footer>
 

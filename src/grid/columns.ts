@@ -8,7 +8,8 @@ export type GridColumnKey =
   | "autoInc"
   | "default"
   | "enumValues"
-  | "comment";
+  | "comment"
+  | "actions";
 
 export interface GridColumn {
   key: GridColumnKey;
@@ -28,6 +29,7 @@ export const GRID_COLUMNS: readonly GridColumn[] = [
   { key: "default", label: "默认值", width: 140 },
   { key: "enumValues", label: "ENUM/SET 值", width: 92 },
   { key: "comment", label: "注释", width: 160 },
+  { key: "actions", label: "操作", width: 58 },
 ];
 
 export function columnIndexOf(key: GridColumnKey): number {

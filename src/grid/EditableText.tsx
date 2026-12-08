@@ -15,6 +15,7 @@ export interface EditableTextProps {
   placeholder?: string;
   inputMode?: "text" | "numeric";
   onCommit: (next: string) => string | null;
+  validate?: (next: string) => string | null;
   navigation?: CellNavigation;
   onEscape?: () => void;
 }
@@ -33,6 +34,7 @@ export function EditableText({
   placeholder,
   inputMode,
   onCommit,
+  validate,
   navigation,
   onEscape,
 }: EditableTextProps) {
@@ -62,7 +64,11 @@ export function EditableText({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (composingRef.current || event.nativeEvent.isComposing) {
+    if (
+      composingRef.current ||
+      event.nativeEvent.isComposing ||
+      event.nativeEvent.keyCode === 229
+    ) {
       return;
     }
     if (event.key === "Enter") {
@@ -102,7 +108,10 @@ export function EditableText({
       placeholder={placeholder}
       inputMode={inputMode}
       data-grid-cell={dataGridCell}
-      onChange={(event) => setDraft(event.target.value)}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        setLocalError(validate ? validate(event.target.value) : null);
+      }}
       onKeyDown={onKeyDown}
       onBlur={() => {
         commit();

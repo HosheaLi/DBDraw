@@ -168,7 +168,8 @@ function applyCell(
       fields[fieldIndex] = { ...field, comment: raw };
       return;
     }
-    case "enumValues": {
+    case "enumValues":
+    case "actions": {
       return;
     }
   }

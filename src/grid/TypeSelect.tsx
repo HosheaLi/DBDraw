@@ -62,7 +62,11 @@ export function TypeSelect({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (composingRef.current || event.nativeEvent.isComposing) {
+    if (
+      composingRef.current ||
+      event.nativeEvent.isComposing ||
+      event.nativeEvent.keyCode === 229
+    ) {
       return;
     }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -75,7 +79,12 @@ export function TypeSelect({
     }
     if (event.key === "Enter") {
       event.preventDefault();
-      if (selectActive()) {
+      if (open) {
+        // 下拉框打开时 Enter 只确认选择，不移动/新增行。
+        selectActive();
+        return;
+      }
+      if (commitType(shown)) {
         navigation?.enter();
       }
       return;

@@ -350,7 +350,6 @@ body,
 
 .field-grid-section {
   max-width: 100%;
-  overflow-x: auto;
   padding-bottom: 4px;
 }
 
@@ -378,10 +377,6 @@ body,
   color: #555;
   text-align: left;
   background: #f3f3f3;
-}
-
-.field-grid tr.field-row.invalid td {
-  background: #fffafa;
 }
 
 .cell-input {
@@ -438,11 +433,11 @@ body,
 
 .type-options {
   position: absolute;
-  z-index: 30;
+  z-index: 40;
   top: 100%;
   left: 0;
   width: 100%;
-  max-height: 190px;
+  max-height: min(240px, 46vh);
   margin: 0;
   padding: 2px;
   overflow: auto;
@@ -476,6 +471,80 @@ body,
   background: #fff1f0;
 }
 
+.invalid-check {
+  color: #d93025;
+  outline: 1px solid #d93025;
+  outline-offset: 1px;
+  border-radius: 3px;
+}
+
+.row-delete {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #b42318;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.row-delete:hover {
+  border-color: #f0b4ae;
+  background: #fff1f0;
+}
+
+.danger-button {
+  border-color: #f0b4ae !important;
+  color: #b42318;
+}
+
+.table-delete {
+  margin-left: auto;
+  align-self: flex-end;
+}
+
+.validation-summary {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid #f0b4ae;
+  border-radius: 6px;
+  background: #fff6f5;
+  color: #8a1c13;
+  font-size: 11px;
+}
+
+.validation-summary strong {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.validation-summary ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.enum-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.chip {
+  max-width: 240px;
+  padding: 2px 7px;
+  overflow: hidden;
+  border: 1px solid #d0d7de;
+  border-radius: 999px;
+  background: #f6f8fa;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .cell-button {
   width: 100%;
   padding: 2px 4px;
@@ -499,7 +568,7 @@ body,
 
 .enum-editor textarea {
   width: 100%;
-  min-height: 64px;
+  min-height: 128px;
   padding: 6px;
   border: 1px solid #ccc;
   border-radius: 4px;
@@ -675,6 +744,22 @@ body,
     color: #e8e8e8;
     background: #2b2b2b;
     border-color: #4a4a4a;
+  }
+
+  .validation-summary {
+    color: #ffb4ab;
+    background: #2a1a18;
+    border-color: #7a3b35;
+  }
+
+  .chip {
+    color: #e8e8e8;
+    background: #333;
+    border-color: #4a4a4a;
+  }
+
+  .row-delete:hover {
+    background: #3a1d1b;
   }
 
   .enum-row td,

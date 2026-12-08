@@ -5,14 +5,22 @@ import {
   validateComment,
 } from "../model/identifiers";
 import { useProjectStore } from "../model/store";
-import { addTable, patchTable } from "../model/tableOps";
+import { addTable, patchTable, removeTable } from "../model/tableOps";
 import { EditableText } from "./EditableText";
 import { validateTableName } from "./fieldRules";
 import { FieldGrid } from "./FieldGrid";
 import { IndexEditor } from "./IndexEditor";
 
+export interface WorkspaceProps {
+  requestConfirm: (
+    message: string,
+    confirmLabel?: string,
+    cancelLabel?: string,
+  ) => Promise<boolean>;
+}
+
 /** Step 2 工作区：表列表 + 行内字段网格 + 索引编辑器（画布在 Step 3 接入）。 */
-export function Workspace() {
+export function Workspace({ requestConfirm }: WorkspaceProps) {
   const project = useProjectStore((state) => state.project);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -54,6 +62,26 @@ export function Workspace() {
         );
     }
     return null;
+  };
+
+  const deleteTable = async () => {
+    if (!selected) {
+      return;
+    }
+    const accepted = await requestConfirm(
+      `删除表「${selected.name}」？以它为子表或父表的关系会一并删除。`,
+      "删除",
+    );
+    if (!accepted) {
+      return;
+    }
+    const remaining = useProjectStore
+      .getState()
+      .project.tables.filter((table) => table.id !== selected.id);
+    useProjectStore
+      .getState()
+      .updateProject((value) => removeTable(value, selected.id));
+    setSelectedId(remaining[0]?.id ?? null);
   };
 
   return (
@@ -106,6 +134,7 @@ export function Workspace() {
                 <EditableText
                   value={selected.name}
                   ariaLabel="表名"
+                  validate={(next) => validateTableName(project, selected, next)}
                   onCommit={commitTableName}
                 />
               </label>
@@ -114,11 +143,25 @@ export function Workspace() {
                 <EditableText
                   value={selected.comment}
                   ariaLabel="表注释"
+                  validate={(next) =>
+                    validateComment(next, MAX_TABLE_COMMENT_LENGTH, "表注释")
+                  }
                   onCommit={commitTableComment}
                 />
               </label>
+              <button
+                type="button"
+                className="danger-button table-delete"
+                onClick={() => void deleteTable()}
+              >
+                删除表
+              </button>
             </div>
-            <FieldGrid key={selected.id} tableId={selected.id} />
+            <FieldGrid
+              key={selected.id}
+              tableId={selected.id}
+              requestConfirm={requestConfirm}
+            />
             <IndexEditor tableId={selected.id} />
           </>
         ) : (

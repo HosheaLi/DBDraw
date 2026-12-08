@@ -47,30 +47,44 @@ export function LengthCell({
   const shownScale =
     scaleDraft ?? (field.scale === undefined ? "" : String(field.scale));
 
-  const commit = (): boolean => {
-    const nextLen = parseNumberText(shownLen);
-    const nextScale = parseNumberText(shownScale);
+  const checkDraft = (
+    lenText: string,
+    scaleText: string | undefined,
+  ): { len: number | undefined; scale: number | undefined; ok: boolean } => {
+    const nextLen = parseNumberText(lenText);
+    const nextScale = parseNumberText(scaleText ?? "");
     if (nextLen === null || nextScale === null) {
-      const message = "必须是整数";
       if (nextLen === null) {
-        setLenError(message);
+        setLenError("必须是整数");
+      } else {
+        setLenError(null);
       }
       if (nextScale === null) {
-        setScaleError(message);
+        setScaleError("必须是整数");
+      } else {
+        setScaleError(null);
       }
-      return false;
+      return { len: nextLen ?? undefined, scale: nextScale ?? undefined, ok: false };
     }
 
     const candidate: Field = { ...field, len: nextLen, scale: nextScale };
     const nextIssues = validateField(table, candidate);
     setLenError(nextIssues.len ?? null);
     setScaleError(nextIssues.scale ?? null);
-    if (nextIssues.len || nextIssues.scale) {
+    return {
+      len: nextLen,
+      scale: nextScale,
+      ok: !nextIssues.len && !nextIssues.scale,
+    };
+  };
+
+  const commit = (): boolean => {
+    const checked = checkDraft(shownLen, shownScale);
+    if (!checked.ok) {
       return false;
     }
-
-    if (nextLen !== field.len || nextScale !== field.scale) {
-      onPatch({ len: nextLen, scale: nextScale });
+    if (checked.len !== field.len || checked.scale !== field.scale) {
+      onPatch({ len: checked.len, scale: checked.scale });
     }
     setLenDraft(null);
     setScaleDraft(null);
@@ -103,7 +117,6 @@ export function LengthCell({
   const sharedProps = {
     type: "text" as const,
     inputMode: "numeric" as const,
-    className: "cell-input numeric",
     onKeyDown,
     onBlur: () => {
       commit();
@@ -124,6 +137,7 @@ export function LengthCell({
       <div className="length-pair">
         <input
           {...sharedProps}
+          className={`cell-input numeric${lenInvalid ? " invalid" : ""}`}
           aria-label={`第 ${row + 1} 行 精度`}
           aria-invalid={lenInvalid ? true : undefined}
           title={lenError ?? issues.len ?? "DECIMAL 精度 1..65"}
@@ -132,11 +146,12 @@ export function LengthCell({
           data-grid-cell={`r${row}c2`}
           onChange={(event) => {
             setLenDraft(event.target.value);
-            setLenError(null);
+            checkDraft(event.target.value, shownScale);
           }}
         />
         <input
           {...sharedProps}
+          className={`cell-input numeric${scaleInvalid ? " invalid" : ""}`}
           aria-label={`第 ${row + 1} 行 小数位`}
           aria-invalid={scaleInvalid ? true : undefined}
           title={scaleError ?? issues.scale ?? "DECIMAL 小数位 0..30"}
@@ -144,7 +159,7 @@ export function LengthCell({
           value={shownScale}
           onChange={(event) => {
             setScaleDraft(event.target.value);
-            setScaleError(null);
+            checkDraft(shownLen, event.target.value);
           }}
         />
       </div>
@@ -152,11 +167,12 @@ export function LengthCell({
   }
 
   const placeholder =
-    rule.kind === "fsp" ? "fsp 0..6" : rule.kind === "bit" ? "位数 1..64" : "长度";
+    rule.kind === "fsp" ? "小数秒 0-6" : rule.kind === "bit" ? "位数 1-64" : "长度";
 
   return (
     <input
       {...sharedProps}
+      className={`cell-input numeric${lenInvalid ? " invalid" : ""}`}
       aria-label={`第 ${row + 1} 行 长度`}
       aria-invalid={lenInvalid ? true : undefined}
       title={lenError ?? issues.len ?? placeholder}
@@ -165,7 +181,7 @@ export function LengthCell({
       data-grid-cell={`r${row}c2`}
       onChange={(event) => {
         setLenDraft(event.target.value);
-        setLenError(null);
+        checkDraft(event.target.value, undefined);
       }}
     />
   );

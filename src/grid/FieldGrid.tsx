@@ -3,13 +3,18 @@ import { Fragment, useRef, useState, type ClipboardEvent } from "react";
 import { getTypeCapability, supportsAutoInc } from "../ddl/types";
 import type { Field, Table } from "../model/types";
 import { useProjectStore } from "../model/store";
-import { addField, patchFieldIfChanged, setFieldType } from "../model/tableOps";
+import {
+  addField,
+  patchFieldIfChanged,
+  removeField,
+  setFieldType,
+} from "../model/tableOps";
 import { GRID_COLUMNS } from "./columns";
 import { DefaultCell } from "./DefaultCell";
 import type { CellNavigation } from "./EditableText";
 import { EditableText } from "./EditableText";
 import { EnumEditor } from "./EnumEditor";
-import { fieldHasIssues, validateField } from "./fieldRules";
+import { fieldHasIssues, validateField, type FieldIssues } from "./fieldRules";
 import { LengthCell } from "./LengthCell";
 import { applyPaste } from "./paste";
 import { parseTsv } from "./tsv";
@@ -17,9 +22,26 @@ import { TypeSelect } from "./TypeSelect";
 
 export interface FieldGridProps {
   tableId: string;
+  requestConfirm: (
+    message: string,
+    confirmLabel?: string,
+    cancelLabel?: string,
+  ) => Promise<boolean>;
 }
 
-export function FieldGrid({ tableId }: FieldGridProps) {
+const ISSUE_LABELS: Record<keyof FieldIssues, string> = {
+  name: "名称",
+  type: "类型",
+  len: "长度/精度",
+  scale: "小数位",
+  unsigned: "无符号",
+  default: "默认值",
+  enumValues: "ENUM/SET 值",
+  autoInc: "自增",
+  comment: "注释",
+};
+
+export function FieldGrid({ tableId, requestConfirm }: FieldGridProps) {
   const project = useProjectStore((state) => state.project);
   const table = project.tables.find((candidate) => candidate.id === tableId);
   const [enumFieldId, setEnumFieldId] = useState<string | null>(null);
@@ -33,19 +55,53 @@ export function FieldGrid({ tableId }: FieldGridProps) {
   const currentTable = (): Table | undefined =>
     currentProject().tables.find((candidate) => candidate.id === tableId);
 
+  const cellElement = (row: number, col: number): HTMLElement | null =>
+    gridRef.current?.querySelector<HTMLElement>(
+      `[data-grid-cell="r${row}c${col}"]`,
+    ) ?? null;
+
+  const isUsable = (element: HTMLElement | null): element is HTMLElement =>
+    Boolean(
+      element &&
+        !(element instanceof HTMLInputElement && element.disabled) &&
+        !(element instanceof HTMLSelectElement && element.disabled),
+    );
+
   const focusCell = (row: number, col: number) => {
     window.setTimeout(() => {
-      const element = gridRef.current?.querySelector<HTMLElement>(
-        `[data-grid-cell="r${row}c${col}"]`,
-      );
-      if (!element) {
+      const element = cellElement(row, col);
+      if (!isUsable(element)) {
         return;
       }
       element.focus();
-      if (element instanceof HTMLInputElement) {
+      if (element instanceof HTMLInputElement && element.type === "text") {
         element.select();
       }
     }, 0);
+  };
+
+  /** 从 (row, col) 起向右/向下找第一个可聚焦单元格。 */
+  const findForward = (row: number, col: number): { row: number; col: number } | null => {
+    const rowCount = currentTable()?.fields.length ?? 0;
+    for (let currentRow = row; currentRow < rowCount; currentRow += 1) {
+      const start = currentRow === row ? col : 0;
+      for (let currentCol = start; currentCol < GRID_COLUMNS.length; currentCol += 1) {
+        if (isUsable(cellElement(currentRow, currentCol))) {
+          return { row: currentRow, col: currentCol };
+        }
+      }
+    }
+    return null;
+  };
+
+  const findInColumn = (row: number, col: number): { row: number; col: number } | null => {
+    const rowCount = currentTable()?.fields.length ?? 0;
+    for (let currentRow = row; currentRow < rowCount; currentRow += 1) {
+      if (isUsable(cellElement(currentRow, col))) {
+        return { row: currentRow, col };
+      }
+    }
+    return null;
   };
 
   const navigationFor = (row: number, col: number): CellNavigation => ({
@@ -55,7 +111,11 @@ export function FieldGrid({ tableId }: FieldGridProps) {
         return;
       }
       if (row < latest.fields.length - 1) {
-        focusCell(row + 1, col);
+        const target =
+          findInColumn(row + 1, col) ?? findForward(row + 1, 0);
+        if (target) {
+          focusCell(target.row, target.col);
+        }
         return;
       }
       const result = addField(
@@ -69,14 +129,10 @@ export function FieldGrid({ tableId }: FieldGridProps) {
       }
     },
     tab: () => {
-      const latest = currentTable();
-      if (!latest) {
-        return;
-      }
-      if (col < GRID_COLUMNS.length - 1) {
-        focusCell(row, col + 1);
-      } else if (row < latest.fields.length - 1) {
-        focusCell(row + 1, 0);
+      const target =
+        findForward(row, col + 1) ?? findForward(row + 1, 0);
+      if (target) {
+        focusCell(target.row, target.col);
       }
     },
   });
@@ -124,29 +180,16 @@ export function FieldGrid({ tableId }: FieldGridProps) {
       .updateProject((value) => patchFieldIfChanged(value, tableId, fieldId, patch));
   };
 
-  const onPaste = (event: ClipboardEvent<HTMLTableElement>) => {
-    const target = event.target as HTMLElement | null;
-    const cell = target?.closest<HTMLElement>("[data-grid-cell]");
-    const key = cell?.dataset.gridCell ?? "";
-    const match = /^r(\d+)c(\d+)$/.exec(key);
-    if (!match) {
-      return;
-    }
-    const text = event.clipboardData.getData("text/plain");
-    if (!text) {
-      return;
-    }
+  const applyPastedText = (text: string, row: number, col: number) => {
     const matrix = parseTsv(text);
     if (matrix.length === 0) {
       return;
     }
-    event.preventDefault();
-
     const latest = currentTable();
     if (!latest) {
       return;
     }
-    const pasted = applyPaste(latest, Number(match[1]), Number(match[2]), matrix);
+    const pasted = applyPaste(latest, row, col, matrix);
     useProjectStore.getState().updateProject((value) => ({
       ...value,
       tables: value.tables.map((candidate) =>
@@ -155,9 +198,82 @@ export function FieldGrid({ tableId }: FieldGridProps) {
     }));
   };
 
+  const handlePaste = (event: ClipboardEvent<HTMLElement>) => {
+    if (event.defaultPrevented) {
+      return;
+    }
+    const target = event.target as HTMLElement | null;
+    const cell = target?.closest<HTMLElement>("[data-grid-cell]");
+    const key = cell?.dataset.gridCell ?? "";
+    const match = /^r(\d+)c(\d+)$/.exec(key);
+    if (!match) {
+      return;
+    }
+
+    const clipboard = event.clipboardData;
+    const text =
+      clipboard?.getData("text/plain") || clipboard?.getData("text") || "";
+    const row = Number(match[1]);
+    const col = Number(match[2]);
+
+    if (text) {
+      const matrix = parseTsv(text);
+      const multiCell =
+        matrix.length > 1 || matrix.some((line) => line.length > 1);
+      if (!multiCell) {
+        // 单单元格交给浏览器默认粘贴，保留输入框原有行为。
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      applyPastedText(text, row, col);
+      return;
+    }
+
+    const item = clipboard
+      ? Array.from(clipboard.items).find((candidate) => candidate.kind === "string")
+      : undefined;
+    if (item) {
+      event.preventDefault();
+      event.stopPropagation();
+      item.getAsString((value) => {
+        if (value.includes("\t") || value.includes("\n") || value.includes("\r")) {
+          applyPastedText(value, row, col);
+        }
+      });
+    }
+  };
+
+  const deleteField = async (field: Field, row: number) => {
+    const accepted = await requestConfirm(
+      `删除第 ${row + 1} 行字段「${field.name}」？该字段的索引列与相关关系会一并删除。`,
+      "删除",
+    );
+    if (!accepted) {
+      return;
+    }
+    useProjectStore
+      .getState()
+      .updateProject((value) => removeField(value, tableId, field.id));
+  };
+
+  const fieldIssues = table.fields.map((field) => validateField(table, field));
+  const primaryKeyCount = table.fields.filter((field) => field.pk).length;
+  const problems = table.fields.flatMap((_field, row) =>
+    Object.entries(fieldIssues[row] ?? {}).map(
+      ([key, message]) =>
+        `第 ${row + 1} 行 · ${ISSUE_LABELS[key as keyof FieldIssues]}：${message}`,
+    ),
+  );
+
   return (
-    <section className="field-grid-section" aria-label={`${table.name} 字段`}>
-      <table className="field-grid" ref={gridRef} onPaste={onPaste}>
+    <section
+      className="field-grid-section"
+      aria-label={`${table.name} 字段`}
+      onPasteCapture={handlePaste}
+      onPaste={handlePaste}
+    >
+      <table className="field-grid" ref={gridRef}>
         <colgroup>
           {GRID_COLUMNS.map((column) => (
             <col key={column.key} style={{ width: column.width }} />
@@ -174,10 +290,9 @@ export function FieldGrid({ tableId }: FieldGridProps) {
         </thead>
         <tbody>
           {table.fields.map((field, row) => {
-            const issues = validateField(table, field);
+            const issues = fieldIssues[row];
             const invalid = fieldHasIssues(issues);
             const capability = getTypeCapability(field.type);
-            const navigation = navigationFor(row, 0);
             const rowNavigation = (col: number): CellNavigation => navigationFor(row, col);
 
             return (
@@ -190,8 +305,11 @@ export function FieldGrid({ tableId }: FieldGridProps) {
                       dataGridCell={`r${row}c0`}
                       invalid={Boolean(issues.name)}
                       invalidTitle={issues.name}
+                      validate={(next) =>
+                        validateField(table, { ...field, name: next }).name ?? null
+                      }
                       onCommit={(next) => commitName(field.id, next)}
-                      navigation={navigation}
+                      navigation={rowNavigation(0)}
                     />
                   </td>
                   <td>
@@ -297,6 +415,9 @@ export function FieldGrid({ tableId }: FieldGridProps) {
                       dataGridCell={`r${row}c9`}
                       invalid={Boolean(issues.comment)}
                       invalidTitle={issues.comment}
+                      validate={(next) =>
+                        validateField(table, { ...field, comment: next }).comment ?? null
+                      }
                       onCommit={(next) => {
                         const latest = currentTable();
                         const current = latest?.fields.find(
@@ -317,6 +438,17 @@ export function FieldGrid({ tableId }: FieldGridProps) {
                       }}
                       navigation={rowNavigation(9)}
                     />
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className="row-delete"
+                      aria-label={`删除第 ${row + 1} 行字段`}
+                      title={`删除字段「${field.name}」`}
+                      onClick={() => void deleteField(field, row)}
+                    >
+                      ×
+                    </button>
                   </td>
                 </tr>
                 {enumFieldId === field.id && (
@@ -340,6 +472,17 @@ export function FieldGrid({ tableId }: FieldGridProps) {
         <p className="hint">还没有字段，先添加一个字段。</p>
       )}
 
+      {problems.length > 0 && (
+        <div className="validation-summary" role="status" aria-label="校验问题">
+          <strong>校验未通过</strong>
+          <ul>
+            {problems.map((problem, index) => (
+              <li key={`${problem}-${index}`}>{problem}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="field-grid-actions">
         <button
           type="button"
@@ -352,8 +495,8 @@ export function FieldGrid({ tableId }: FieldGridProps) {
         >
           + 添加字段
         </button>
-        {table.fields.some((field) => fieldHasIssues(validateField(table, field))) && (
-          <span className="error-text">有字段未通过校验（红框）</span>
+        {primaryKeyCount > 1 && (
+          <span className="muted">复合主键：{primaryKeyCount} 列（允许，Step 3 拖关系时会拦截）</span>
         )}
       </div>
     </section>
@@ -392,6 +535,12 @@ function ToggleCell({
         aria-invalid={invalid ? true : undefined}
         data-grid-cell={dataGridCell}
         onChange={(event) => onChange(event.target.checked)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            onChange(!checked);
+          }
+        }}
       />
     </label>
   );

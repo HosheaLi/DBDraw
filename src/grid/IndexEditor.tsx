@@ -84,6 +84,7 @@ export function IndexEditor({ tableId }: IndexEditorProps) {
                 ariaLabel={`索引 ${index.name} 名称`}
                 invalid={Boolean(issues.name)}
                 invalidTitle={issues.name}
+                validate={(next) => validateIndex(table, { ...index, name: next }).name ?? null}
                 onCommit={(next) => commitName(index, next)}
               />
               <select
@@ -104,10 +105,14 @@ export function IndexEditor({ tableId }: IndexEditorProps) {
                   </option>
                 ))}
               </select>
-              <label className="inline-check">
+              <label
+                className={`inline-check${issues.unique ? " invalid-check" : ""}`}
+                title={issues.unique}
+              >
                 <input
                   type="checkbox"
                   aria-label={`索引 ${index.name} 唯一`}
+                  aria-invalid={issues.unique ? true : undefined}
                   checked={index.unique}
                   onChange={(event) => update(index.id, { unique: event.target.checked })}
                 />
@@ -235,8 +240,17 @@ function PrefixInput({ label, value, invalid, title, onCommit }: PrefixInputProp
       placeholder="前缀"
       value={shown}
       onChange={(event) => {
-        setDraft(event.target.value);
-        setError(null);
+        const next = event.target.value;
+        setDraft(next);
+        if (next.trim() === "") {
+          setError(null);
+        } else if (!/^\d+$/.test(next.trim())) {
+          setError("前缀长度必须是正整数");
+        } else if (Number.parseInt(next.trim(), 10) < 1 || Number.parseInt(next.trim(), 10) > 255) {
+          setError("前缀长度必须在 1..255");
+        } else {
+          setError(null);
+        }
       }}
       onBlur={commit}
       onKeyDown={(event) => {

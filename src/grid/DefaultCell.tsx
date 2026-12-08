@@ -38,15 +38,21 @@ export function DefaultCell({
   const shown = draft ?? (field.default === undefined || field.default === null ? "" : String(field.default));
   const error = localError ?? issues.default ?? null;
 
+  const checkDraft = (text: string): string | null => {
+    const candidate: Field = {
+      ...field,
+      default: text.length === 0 ? undefined : text,
+    };
+    const issue = validateField(table, candidate).default ?? null;
+    setLocalError(issue);
+    return issue;
+  };
+
   const commit = (): boolean => {
     const next = shown.length === 0 ? undefined : shown;
-    const candidate: Field = { ...field, default: next };
-    const nextIssues = validateField(table, candidate);
-    if (nextIssues.default) {
-      setLocalError(nextIssues.default);
+    if (checkDraft(shown)) {
       return false;
     }
-    setLocalError(null);
     if (next !== field.default) {
       onPatch({ default: next });
     }
@@ -89,7 +95,7 @@ export function DefaultCell({
         data-grid-cell={`r${row}c7`}
         onChange={(event) => {
           setDraft(event.target.value);
-          setLocalError(null);
+          checkDraft(event.target.value);
         }}
         onKeyDown={onKeyDown}
         onBlur={() => {

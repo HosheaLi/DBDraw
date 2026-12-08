@@ -184,3 +184,35 @@ export function removeIndex(project: Project, tableId: string, indexId: string):
     indexes: table.indexes.filter((index) => index.id !== indexId),
   }));
 }
+
+/** 删除字段：级联清理索引列（索引列为空则删索引）与引用该字段的关系。 */
+export function removeField(project: Project, tableId: string, fieldId: string): Project {
+  const next = replaceTable(project, tableId, (table) => ({
+    ...table,
+    fields: table.fields.filter((field) => field.id !== fieldId),
+    indexes: table.indexes
+      .map((index) => ({
+        ...index,
+        columns: index.columns.filter((column) => column.fieldId !== fieldId),
+      }))
+      .filter((index) => index.columns.length > 0),
+  }));
+
+  return {
+    ...next,
+    relations: next.relations.filter(
+      (relation) => relation.childField !== fieldId && relation.parentField !== fieldId,
+    ),
+  };
+}
+
+/** 删除表：级联删除以该表为子表或父表的关系。 */
+export function removeTable(project: Project, tableId: string): Project {
+  return {
+    ...project,
+    tables: project.tables.filter((table) => table.id !== tableId),
+    relations: project.relations.filter(
+      (relation) => relation.childTable !== tableId && relation.parentTable !== tableId,
+    ),
+  };
+}

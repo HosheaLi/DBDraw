@@ -16,6 +16,7 @@ export function EnumEditor({ field, onChange, onClose }: EnumEditorProps) {
   const [error, setError] = useState<string | null>(null);
   const capability = getTypeCapability(field.type);
   const rule = capability?.enumValues;
+  const values = parseEnumValues(text);
 
   const save = () => {
     const values = parseEnumValues(text);
@@ -34,14 +35,14 @@ export function EnumEditor({ field, onChange, onClose }: EnumEditorProps) {
         <strong>{field.name} 的值</strong>
         {rule && (
           <span className="muted">
-            每行一个值 · 最多 {rule.max} 个 · 单个值 ≤{rule.maxItemLength} 字符
+            每行一个值（值内可含逗号）· 最多 {rule.max} 个 · 单个值 ≤{rule.maxItemLength} 字符
           </span>
         )}
       </div>
       <textarea
         aria-label="ENUM/SET 值（每行一个）"
         value={text}
-        rows={Math.min(8, Math.max(3, text.split("\n").length + 1))}
+        rows={6}
         onChange={(event) => {
           setText(event.target.value);
           setError(null);
@@ -53,6 +54,15 @@ export function EnumEditor({ field, onChange, onClose }: EnumEditorProps) {
           }
         }}
       />
+      {values.length > 0 && (
+        <div className="enum-chips" aria-label="ENUM/SET 值预览">
+          {values.map((value, index) => (
+            <span className="chip" key={`${value}-${index}`}>
+              {value}
+            </span>
+          ))}
+        </div>
+      )}
       {error && <p className="error-text">{error}</p>}
       <div className="enum-editor-actions">
         <span className="muted">{parseEnumValues(text).length} 个值</span>
