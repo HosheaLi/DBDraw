@@ -45,6 +45,7 @@ export function FieldGrid({ tableId, requestConfirm }: FieldGridProps) {
   const project = useProjectStore((state) => state.project);
   const table = project.tables.find((candidate) => candidate.id === tableId);
   const [enumFieldId, setEnumFieldId] = useState<string | null>(null);
+  const [pasteVersion, setPasteVersion] = useState(0);
   const gridRef = useRef<HTMLTableElement>(null);
 
   if (!table) {
@@ -196,6 +197,8 @@ export function FieldGrid({ tableId, requestConfirm }: FieldGridProps) {
         candidate.id === tableId ? pasted.table : candidate,
       ),
     }));
+    // 粘贴后整表重挂载，丢弃各单元格的局部草稿，避免显示空白/旧值。
+    setPasteVersion((version) => version + 1);
   };
 
   const handlePaste = (event: ClipboardEvent<HTMLElement>) => {
@@ -217,13 +220,6 @@ export function FieldGrid({ tableId, requestConfirm }: FieldGridProps) {
     const col = Number(match[2]);
 
     if (text) {
-      const matrix = parseTsv(text);
-      const multiCell =
-        matrix.length > 1 || matrix.some((line) => line.length > 1);
-      if (!multiCell) {
-        // 单单元格交给浏览器默认粘贴，保留输入框原有行为。
-        return;
-      }
       event.preventDefault();
       event.stopPropagation();
       applyPastedText(text, row, col);
@@ -237,7 +233,7 @@ export function FieldGrid({ tableId, requestConfirm }: FieldGridProps) {
       event.preventDefault();
       event.stopPropagation();
       item.getAsString((value) => {
-        if (value.includes("\t") || value.includes("\n") || value.includes("\r")) {
+        if (value) {
           applyPastedText(value, row, col);
         }
       });
@@ -273,7 +269,7 @@ export function FieldGrid({ tableId, requestConfirm }: FieldGridProps) {
       onPasteCapture={handlePaste}
       onPaste={handlePaste}
     >
-      <table className="field-grid" ref={gridRef}>
+      <table className="field-grid" ref={gridRef} key={pasteVersion}>
         <colgroup>
           {GRID_COLUMNS.map((column) => (
             <col key={column.key} style={{ width: column.width }} />

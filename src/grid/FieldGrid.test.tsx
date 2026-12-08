@@ -153,6 +153,23 @@ describe("行内字段网格键盘流", () => {
     });
   });
 
+  it("已有两行时粘贴后第二行名称立即刷新，不残留空白草稿", async () => {
+    tableId = seed(makeFields().slice(0, 2));
+    render(<FieldGrid tableId={tableId} requestConfirm={async () => true} />);
+
+    const first = screen.getByLabelText("第 1 行 名称") as HTMLInputElement;
+    fireEvent.paste(first, {
+      clipboardData: { getData: () => "x\tINT\ny\tVARCHAR\t50" },
+    });
+
+    await waitFor(() => {
+      const second = screen.getByLabelText("第 2 行 名称") as HTMLInputElement;
+      expect(second.value).toBe("y");
+      expect(second.getAttribute("aria-invalid")).toBeNull();
+    });
+    expect(currentFields().map((field) => field.name)).toEqual(["x", "y"]);
+  });
+
   it("必填长度为空时红框拦下且不写入模型", async () => {
     const user = userEvent.setup();
     render(<FieldGrid tableId={tableId} requestConfirm={async () => true} />);
