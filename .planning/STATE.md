@@ -1,12 +1,20 @@
 # STATE — DBDraw
 
-更新时间：2026-12-08
+更新时间：2026-12-08 21:10
 
 ## 进度
 
-- 当前：**Step 0 未开始**（环境与仓库基线）。
-- 已完成：设计定稿；按 2026-12-08 验收意见修订 `AGENTS.md` / `docs/PLAN.md`（C1–C3、H2–H15、M1、M3–M17、L1–L8）；H1（目标-手段/砍范围）与 M2（排期）未纳入。
-- 下一步：`git init` + 基线提交 → 装 rustup → 在 `/tmp/dbdraw-scaffold` 生成脚手架并复制回仓库（**禁止在仓库根用 `-f`**）→ 跑 Step 0 判据，结果写回本文件。
+- 当前：**Step 0 完成**（CI 远端实跑除外）；下一步 Step 1（模型、撤销、文件会话）。
+- Step 0 证据与本机实测数值：
+  - 工具链：`rustc 1.100.1 (20ddd0171 2026-11-25)`、`cargo 1.100.1 (3acc79c0c 2026-11-05)`；Node v26.13.0、pnpm 10.33.0。
+  - `pnpm test`：1 个测试文件 / 1 个测试通过。
+  - `pnpm tauri dev`：CGWindowList 读到 `owner=dbdraw title=DBDraw`，窗口为空白页；截图见会话。
+  - `pnpm tauri build`：exit 0；`DBDraw.app` 3.95 MiB（`du -sh` 4.0M），`DBDraw_0.1.0_aarch64.dmg` 1.86 MiB（1.9M）。
+  - 冷启动：862 ms。方法为 `open -a DBDraw.app` 到 CGWindowList 首次出现窗口；构建后首次启动，不是重启系统后的冷启动，Step 8 按正式定义重测。
+  - `pnpm list --depth 0`：TypeScript 6.0.3、Vite 8.4.2、React 19.3.1、React Flow 13.0.3、dagre 3.1.4、zustand 5.1.0、Vitest 5.1.2、ESLint 10.16.0、Prettier 3.10.2、Tauri CLI 2.13.0、Tauri API 2.13.0。
+  - `pnpm install --frozen-lockfile`、`pnpm lint`、`pnpm build` 均 exit 0。
+  - `AGENTS.md`、`docs/PLAN.md`、`.planning/STATE.md` 复制脚手架后仍存在。
+- 下一步：Step 1 —— 模型 v0、store、undo、序列化/校验/迁移骨架、Rust 文件会话。
 
 ## 决策
 
@@ -30,14 +38,15 @@
 | 2026-12-08 | 修订：golden 用 `toMatchFileSnapshot`/`UPDATE_GOLDEN=1` + 真库第二 oracle | 普通 `-u` 不更新普通文件 |
 | 2026-12-08 | 修订：实际版本以 Step 0 `pnpm list` 为准；React Flow 13 / dagre 3 / Vite 8 / Vitest 5 | 文档原版本已过期 |
 | 2026-12-08 | 修订：Step 0 先 `git init`；脚手架只在 `/tmp` 生成后复制回仓库 | `create-tauri-app -f` 会删除非空目录内容 |
+| 2026-12-08 | Step 0 脚手架在 `/tmp/dbdraw-scaffold` 生成后复制；根 `.gitignore` 不被覆盖 | 保护 AGENTS/docs/.planning 与自建忽略规则 |
+| 2026-12-08 | 生产 CSP 非 null，另设 `devCsp` 放行 Vite HMR；删除 `opener` 依赖与权限，capabilities 仅 `core:default` | 满足安全红线且不破坏开发态 |
+| 2026-12-08 | 额外安装 `typescript-eslint` / `@eslint/js` / `globals`（dev-only） | ESLint 10 无 TS 解析器；`pnpm lint` 需真实覆盖 `.ts/.tsx`。属计划清单外的 dev 依赖，待用户确认 |
+| 2026-12-08 | CI 用 pnpm 10.33.0 + Node 24，步骤 `install --frozen-lockfile`/`test`/`build` | 与计划判据一致；本地无 remote，尚未在 GitHub 实跑 |
 
 ## 阻塞
 
-- **Rust 未安装**：`rustc: command not found`，`~/.cargo` 与 `~/.rustup` 均不存在。Step 0 第一件事装 rustup stable。
-- **MySQL root 认证失败**：`mysql -uroot -e 'SELECT VERSION()'` → `ERROR 1045`；无 `~/.my.cnf` / `~/.mylogin.cnf`。需建 `dbdraw_test` 库与受限用户，凭据放 `~/.my.cnf`（600）。
-- **Tauri 2 在 macOS 27.2.1 / Xcode 27.2 的构建未验证**：Rust 装完后跑 `pnpm tauri build`；失败把原始报错写进本文件。
-- **版本漂移**：文档原 Vite 7 / Vitest 3 / React Flow 12 / dagre 1 / TypeScript 5 已过期；Step 0 以 `pnpm list --depth 0` 落盘为准。
-- **脚手架删除风险**：`create-tauri-app -f` 在非空目录会删除 AGENTS/docs/.planning（/tmp 实测）；已改为 `/tmp` 生成 + 复制回仓库，Step 0 前先 `git init` 基线。
+- **CI 判据“PR 上绿”无法本地验证**：仓库没有 remote，全局规则又禁止推远端。需用户决定：授权建远端并推 PR，或接受“本地等价命令通过（frozen install + test + build）”作为 Step 0 CI 证据。
+- **MySQL root 认证失败**：`mysql -uroot -e 'SELECT VERSION()'` → `ERROR 1045`；无 `~/.my.cnf` / `~/.mylogin.cnf`。Step 5 前需建 `dbdraw_test` 库与受限用户，凭据放 `~/.my.cnf`（600）。
 
 ## 风险
 
@@ -48,3 +57,4 @@
 - 类型矩阵 / Java 映射 / DDL 三处需同源；新增类型必须同时改矩阵、快照、真库测试。
 - 复合 PK、无 PK、unsigned、ENUM 带逗号等边界已有规则，但需测试固化。
 - `fixtures/golden/` 更新依赖 `toMatchFileSnapshot`/`UPDATE_GOLDEN=1`；手工改 golden 必须走真库验证。
+- Step 0 冷启动 862 ms 为构建后首次、非系统重启后测量；Step 8 需按“重启后到首帧”正式复测。

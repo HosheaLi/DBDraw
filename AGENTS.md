@@ -8,11 +8,11 @@
 
 - 目标平台：macOS 27.2.1（arm64），单平台。Tauri 2 + WKWebView（系统自带，不打包 Chromium）。
 - 前端：React 19 + TypeScript 6（脚手架 `~6.0.3`；7.x 未在 Tauri 模板验证）+ Vite 8；画布 `@xyflow/react` 13；状态 `zustand` 5；布局 `@dagrejs/dagre` 3；测试 Vitest 5。
-- 2026-12-08 实测：`create-tauri-app` 脚手架声明 TypeScript `~6.0.3` / Vite `^8.0.16` / React `^19.1.0`，安装后为 6.0.3 / 8.4.1 / 19.3.1；npm 最新 Vite 8.4.2、Vitest 5.1.2、React Flow 13.0.3、dagre 3.1.4、TypeScript 7.0.2。React Flow 12→13、dagre 1→3 有 breaking change，升降级前先读 changelog。
+- 2026-12-08 实测：`create-tauri-app` 脚手架声明 TypeScript `~6.0.3` / Vite `^8.0.16` / React `^19.1.0`，安装后为 6.0.3 / 8.4.2 / 19.3.1；npm 最新 Vite 8.4.2、Vitest 5.1.2、React Flow 13.0.3、dagre 3.1.4、TypeScript 7.0.2。React Flow 12→13、dagre 1→3 有 breaking change，升降级前先读 changelog。
 - 实际版本以 Step 0 落盘的 `package.json` / `Cargo.toml` 与 `pnpm-lock.yaml` / `Cargo.lock` 为准；用 `pnpm add -E` 精确锁版本，lockfile 入库。升级大版本前先跑完 `pnpm test`。
 - 数据库方言：仅 MySQL 9；客户端实测 9.7.4，服务端版本待 `SELECT VERSION()` 确认；NAS 版本未验证。
 - 产物：单文件 `.erd.json`；`CREATE TABLE` 脚本；Java 实体（POJO / JPA / MyBatis-Plus）。
-- 环境实测（2026-12-08）：Node v26.13.0、pnpm 10.33.0、Xcode 27.2、Java 17.0.20、MySQL 客户端 9.7.4；**Rust 未安装**；**Tauri 2 在 macOS 27.2.1 / Xcode 27.2 上的构建未验证**（Step 0 首要判据）。
+- 环境实测（2026-12-08）：Node v26.13.0、pnpm 10.33.0、Xcode 27.2、Java 17.0.20、MySQL 客户端 9.7.4；Rust stable 1.100.1 / cargo 1.100.1（rustup 安装）；Tauri CLI 2.13.0。Tauri 2 在 macOS 27.2.1 / Xcode 27.2 上已跑通 `pnpm tauri dev` 与 `pnpm tauri build`（Step 0 判据）。
 
 ## 2. 启动与验证命令
 
@@ -88,7 +88,7 @@ mysql --defaults-extra-file="$HOME/.my.cnf" dbdraw_test < fixtures/golden/types.
 1. **PDMaas 的 BINARY 长度**：其 MySQL 模板 `getDataType` 对 BINARY 走通用分支，`dataLen` 有值就会输出 `BINARY(n)`，但类型配置 `requireLen:0`、`lenMax:"0"`，UI 不给该类型长度输入（证据：本机 `~/Downloads/pdmaas/PDMaas-master/src/lib/default_profile.json` 的 `getDataType` else 分支与 BINARY 定义）。→ 我们的类型目录逐类型声明 `len/precision/unsigned/default/autoInc/index` 能力，不靠模板兜底。
 2. **PDMaas 是 AGPL-3.0**（证据：同目录 `LICENSE` 首行）。只可读交互，不可抄实现。
 3. **MySQL 客户端 9.7.4，不是 8.x**（证据：`mysql --version`）；服务端版本待连库确认。类型与默认字符集按 9 验证，不照抄 8.0 教程里的 `utf8mb3`。
-4. **Rust 未安装**（证据：`rustc: command not found`；`~/.cargo`、`~/.rustup` 不存在）。Tauri 构建以此为前提，Step 0 先装 rustup。
+4. **Rust 曾未安装**（证据：`rustc: command not found`；`~/.cargo`、`~/.rustup` 不存在）。2026-12-08 已装 rustup stable 1.100.1；换机时先装 rustup。
 5. **`create-tauri-app -f` 会删非空目录内容**（证据：/tmp 实验，`AGENTS.md`、`docs/PLAN.md` 被删除）。脚手架必须在 `/tmp/dbdraw-scaffold` 生成后复制回仓库；仓库根禁止 `-f`；Step 0 前先 `git init` 基线。
 6. **`vitest -u` 不更新普通 golden 文件**（证据：/tmp 实验，`readFileSync + toBe` 仍为 OLD，`toMatchFileSnapshot` 才更新）。黄金文件测试必须用 `toMatchFileSnapshot` 或 `UPDATE_GOLDEN=1`。
 7. **`mysql -uroot` 在本机 1045**（证据：`ERROR 1045 (28000)`；无 `~/.my.cnf`/`~/.mylogin.cnf`）。用 `dbdraw_test` + `--defaults-extra-file`；不要写无密码 root 命令。
