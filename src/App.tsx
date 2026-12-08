@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 import { backend, backendErrorMessage, isBackendError } from "./lib/backend";
+import { Workspace } from "./grid/Workspace";
 import { createEmptyProject } from "./model/factory";
 import { serializeProject } from "./model/serialize";
 import { shouldOfferDraft } from "./model/session";
@@ -356,26 +357,7 @@ export default function App() {
         </div>
       )}
 
-      <main className="workspace">
-        <h1>{project.name}</h1>
-        <p className="meta">
-          {project.tables.length} 张表 · {project.relations.length} 条关系
-        </p>
-        {project.tables.length === 0 ? (
-          <p className="hint">Step 1：模型、撤销与文件会话已就绪，画布与表格编辑将在后续接入。</p>
-        ) : (
-          <ul className="table-list">
-            {project.tables.map((table) => (
-              <li key={table.id}>
-                <strong>{table.name}</strong>
-                <span>
-                  {table.fields.length} 字段 · {table.indexes.length} 索引
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </main>
+      <Workspace />
 
       <footer className="statusbar">{status}</footer>
 

@@ -1,10 +1,10 @@
 # STATE — DBDraw
 
-更新时间：2026-12-08 21:10
+更新时间：2026-12-08 22:19
 
 ## 进度
 
-- 当前：**Step 1 完成**；下一步 Step 2（表格与字段编辑）。
+- 当前：**Step 2 实现完成、自动判据通过；手动 §4 清单未完成，未标记 Step 2 完成**。Step 3 未开始。
 - Step 0 证据与本机实测数值：
   - 工具链：`rustc 1.100.1 (20ddd0171 2026-11-25)`、`cargo 1.100.1 (3acc79c0c 2026-11-05)`；Node v26.13.0、pnpm 10.33.0。
   - `pnpm test`：1 个测试文件 / 1 个测试通过。
@@ -20,7 +20,14 @@
   - 手工 GUI（AppleScript + 截图）：打开 `fixtures/3tables.erd.json`（3 表/2 关系）→ `Cmd+S` 生成 `.bak` → 另存到 `/tmp`；外部改文件后保存弹冲突确认，选“覆盖”后磁盘内容为内存版本；草稿恢复横幅→恢复后 dirty 标记；`Cmd+Q` 与红色关闭按钮均弹“有未保存修改”确认，Escape 取消，确认退出；打开损坏 JSON 弹错误对话框且不崩溃。
   - 单实例：release 实例运行中再启动 dev 实例，新实例不出现窗口（聚焦旧实例）。
   - `pnpm lint`、`pnpm build`、`pnpm tauri build` 均 exit 0；release 体积 `.app` 4.30 MiB、`.dmg` 2.04 MiB（Step 0 为 3.95/1.86）。
-- 下一步：Step 2 —— 行内网格、键盘流/IME、TSV 粘贴、类型能力矩阵、ENUM/SET、索引编辑器与组件测试。
+- Step 2 证据与本机实测（2026-12-08 22:19）：
+  - `pnpm test`：12 个测试文件 / 76 个测试通过。新增覆盖：TSV 引号内 `\t`/`\n`/CRLF/末尾换行、类型-长度矩阵、非法标识符、自增规则、ENUM 逗号/引号、索引前缀、Enter/Tab/Esc/IME、粘贴填充、索引编辑器。
+  - `pnpm lint` exit 0；`pnpm build` exit 0（115 modules，gzip JS 118.93 kB）。
+  - 新增依赖：`@testing-library/react 16.3.3`、`@testing-library/user-event 14.6.14`、`jsdom 31.0.1`（dev）。
+  - 手动 GUI（`pnpm tauri dev` + 截图）已确认：键盘建表/加字段、Enter 新增行、类型下拉过滤（INT→BOOLEAN）、BOOLEAN 长度显示 “—”、切换 BOOLEAN 后默认值类型变“数字”、重复列名红框。
+  - 手动未完成项：Esc 取消单元格、真实剪贴板粘贴、WKWebView 输入法组合、ENUM/SET 编辑器、索引前缀编辑器逐条操作；这些目前只有组件/纯函数测试证据。
+  - GUI 自动化限制：`cliclick` 点击未送达 WKWebView；键盘可操作但深网格导航计数易受原生保存面板干扰，故未把手动清单写成通过。
+- 下一步：先补 Step 2 手动 §4 清单（Esc、粘贴、IME、ENUM、索引），再标记 Step 2 完成并进 Step 3（画布与关系）。
 
 ## 决策
 
@@ -54,10 +61,16 @@
 | 2026-12-08 | 破坏性确认用自绘 HTML 模态框，不用 `window.confirm` | 实测 WKWebView 的 `window.confirm` 不显示并直接返回 true，会静默覆盖/退出 |
 | 2026-12-08 | 原子写/备份/中断测试放 `cargo test`（Rust），不加到 `pnpm test` | 文件 IO 按红线只在 Rust；计划判据写 `pnpm test` 与架构约束冲突，以 cargo test 覆盖并在 STATE 记录 |
 | 2026-12-08 | 草稿恢复时用磁盘当前内容作 baseline，再覆盖为草稿内容 | 保证恢复后 dirty 为真、退出/保存不会误判为已保存 |
+| 2026-12-08 | 类型能力矩阵放 `src/ddl/types.ts`，UI/DDL/Java 共用 | 计划要求单一来源；Step 5/6 直接复用 |
+| 2026-12-08 | 行内单元格用本地草稿，提交时校验；非法长度不写入模型 | 满足“空值红框拦下、不静默补默认值”，Esc 可回滚 |
+| 2026-12-08 | TSV 解析为纯函数，表级 `onPaste` 整块一次 update | 粘贴矩阵可单测，整次粘贴只产生一条 undo |
+| 2026-12-08 | 类型下拉自绘过滤列表，不引入 UI 库 | 守住“不引入 UI 组件库”的红线，支持输入过滤 |
+| 2026-12-08 | 组件测试用 jsdom + RTL，`vitest` 环境改为 jsdom | 计划要求 Enter/Tab/Esc、粘贴、校验的组件测试 |
 
 ## 阻塞
 
 - **MySQL root 认证失败**：`mysql -uroot -e 'SELECT VERSION()'` → `ERROR 1045`；无 `~/.my.cnf` / `~/.mylogin.cnf`。Step 5 前需建 `dbdraw_test` 库与受限用户，凭据放 `~/.my.cnf`（600）。
+- **Step 2 手动判据未完成**：`cliclick` 合成点击未进入 WKWebView；键盘可建表/加字段/切类型，但无法稳定完成 Esc、真实粘贴、IME、ENUM、索引前缀的手动逐条操作。自动测试已覆盖这些逻辑，但计划要求手动清单，故 Step 2 不标完成。
 
 ## 风险
 
@@ -71,3 +84,4 @@
 - Step 0 冷启动 862 ms 为构建后首次、非系统重启后测量；Step 8 需按“重启后到首帧”正式复测。
 - Step 1 的 `kill -9` 用“临时文件未 rename”单元测试模拟，未在真机保存瞬间注入信号；Step 1 判据按模拟证据记录。
 - release 体积由 Step 0 的 3.95 MiB 增至 4.30 MiB（dialog/single-instance 插件），Step 8 再按体积线评估。
+- Step 2 允许“红框但模型暂时非法”（如自增未设主键/唯一键、ENUM 未填值）；保存前整体校验与 DDL 拦截在 Step 5 落地。
