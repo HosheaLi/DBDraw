@@ -4,7 +4,7 @@
 
 ## 进度
 
-- 当前：**Step 0 完成**（CI 远端实跑除外）；下一步 Step 1（模型、撤销、文件会话）。
+- 当前：**Step 1 完成**；下一步 Step 2（表格与字段编辑）。
 - Step 0 证据与本机实测数值：
   - 工具链：`rustc 1.100.1 (20ddd0171 2026-11-25)`、`cargo 1.100.1 (3acc79c0c 2026-11-05)`；Node v26.13.0、pnpm 10.33.0。
   - `pnpm test`：1 个测试文件 / 1 个测试通过。
@@ -14,7 +14,13 @@
   - `pnpm list --depth 0`：TypeScript 6.0.3、Vite 8.4.2、React 19.3.1、React Flow 13.0.3、dagre 3.1.4、zustand 5.1.0、Vitest 5.1.2、ESLint 10.16.0、Prettier 3.10.2、Tauri CLI 2.13.0、Tauri API 2.13.0。
   - `pnpm install --frozen-lockfile`、`pnpm lint`、`pnpm build` 均 exit 0。
   - `AGENTS.md`、`docs/PLAN.md`、`.planning/STATE.md` 复制脚手架后仍存在。
-- 下一步：Step 1 —— 模型 v0、store、undo、序列化/校验/迁移骨架、Rust 文件会话。
+- Step 1 证据与本机实测：
+  - `pnpm test`：5 个测试文件 / 27 个测试通过（round-trip、未知版本、重复 ID、断引用、损坏 JSON、字节上限、undo/redo 边界与合并、100 条截断、-store dirty、草稿新旧/base）。
+  - `cargo test --manifest-path src-tauri/Cargo.toml`：7 passed（原子写 + `.bak`、非法 JSON 不触碰原文件、rename 前中断原文件仍可 parse、三表 fixture 存盘回读一致、外部修改 meta 检测、扩展名、草稿 JSON 字段）。
+  - 手工 GUI（AppleScript + 截图）：打开 `fixtures/3tables.erd.json`（3 表/2 关系）→ `Cmd+S` 生成 `.bak` → 另存到 `/tmp`；外部改文件后保存弹冲突确认，选“覆盖”后磁盘内容为内存版本；草稿恢复横幅→恢复后 dirty 标记；`Cmd+Q` 与红色关闭按钮均弹“有未保存修改”确认，Escape 取消，确认退出；打开损坏 JSON 弹错误对话框且不崩溃。
+  - 单实例：release 实例运行中再启动 dev 实例，新实例不出现窗口（聚焦旧实例）。
+  - `pnpm lint`、`pnpm build`、`pnpm tauri build` 均 exit 0；release 体积 `.app` 4.30 MiB、`.dmg` 2.04 MiB（Step 0 为 3.95/1.86）。
+- 下一步：Step 2 —— 行内网格、键盘流/IME、TSV 粘贴、类型能力矩阵、ENUM/SET、索引编辑器与组件测试。
 
 ## 决策
 
@@ -40,12 +46,17 @@
 | 2026-12-08 | 修订：Step 0 先 `git init`；脚手架只在 `/tmp` 生成后复制回仓库 | `create-tauri-app -f` 会删除非空目录内容 |
 | 2026-12-08 | Step 0 脚手架在 `/tmp/dbdraw-scaffold` 生成后复制；根 `.gitignore` 不被覆盖 | 保护 AGENTS/docs/.planning 与自建忽略规则 |
 | 2026-12-08 | 生产 CSP 非 null，另设 `devCsp` 放行 Vite HMR；删除 `opener` 依赖与权限，capabilities 仅 `core:default` | 满足安全红线且不破坏开发态 |
-| 2026-12-08 | 额外安装 `typescript-eslint` / `@eslint/js` / `globals`（dev-only） | ESLint 10 无 TS 解析器；`pnpm lint` 需真实覆盖 `.ts/.tsx`。属计划清单外的 dev 依赖，待用户确认 |
-| 2026-12-08 | CI 用 pnpm 10.33.0 + Node 24，步骤 `install --frozen-lockfile`/`test`/`build` | 与计划判据一致；本地无 remote，尚未在 GitHub 实跑 |
+| 2026-12-08 | 额外安装 `typescript-eslint` / `@eslint/js` / `globals`（dev-only） | ESLint 10 无 TS 解析器；`pnpm lint` 需真实覆盖 `.ts/.tsx`。用户 2026-12-08 确认保留 |
+| 2026-12-08 | CI 用 pnpm 10.33.0 + Node 24，步骤 `install --frozen-lockfile`/`test`/`build` | 与计划判据一致；用户 2026-12-08 接受本地等价命令为 Step 0 CI 证据，有远端后再补 PR 实跑 |
+| 2026-12-08 | JSON Schema 运行时校验用 `ajv`（`fixtures/schema/v0.json`）+ 语义校验（重复 ID/断引用） | 计划要求 schema + 运行时校验；纯手写校验无法复用 schema |
+| 2026-12-08 | 文件会话走 Rust `tauri-plugin-dialog` + `uuid` token；单实例用 `tauri-plugin-single-instance` | 前端不接触路径；第二次启动聚焦已有窗口 |
+| 2026-12-08 | 自建 macOS 菜单并接管 `Cmd+Q`（id=`quit`），发 `quit-requested` 给前端 | 实测 Tauri `RunEvent::ExitRequested` 不拦截 macOS 原生退出，`Cmd+Q` 会直接终止 |
+| 2026-12-08 | 破坏性确认用自绘 HTML 模态框，不用 `window.confirm` | 实测 WKWebView 的 `window.confirm` 不显示并直接返回 true，会静默覆盖/退出 |
+| 2026-12-08 | 原子写/备份/中断测试放 `cargo test`（Rust），不加到 `pnpm test` | 文件 IO 按红线只在 Rust；计划判据写 `pnpm test` 与架构约束冲突，以 cargo test 覆盖并在 STATE 记录 |
+| 2026-12-08 | 草稿恢复时用磁盘当前内容作 baseline，再覆盖为草稿内容 | 保证恢复后 dirty 为真、退出/保存不会误判为已保存 |
 
 ## 阻塞
 
-- **CI 判据“PR 上绿”无法本地验证**：仓库没有 remote，全局规则又禁止推远端。需用户决定：授权建远端并推 PR，或接受“本地等价命令通过（frozen install + test + build）”作为 Step 0 CI 证据。
 - **MySQL root 认证失败**：`mysql -uroot -e 'SELECT VERSION()'` → `ERROR 1045`；无 `~/.my.cnf` / `~/.mylogin.cnf`。Step 5 前需建 `dbdraw_test` 库与受限用户，凭据放 `~/.my.cnf`（600）。
 
 ## 风险
@@ -58,3 +69,5 @@
 - 复合 PK、无 PK、unsigned、ENUM 带逗号等边界已有规则，但需测试固化。
 - `fixtures/golden/` 更新依赖 `toMatchFileSnapshot`/`UPDATE_GOLDEN=1`；手工改 golden 必须走真库验证。
 - Step 0 冷启动 862 ms 为构建后首次、非系统重启后测量；Step 8 需按“重启后到首帧”正式复测。
+- Step 1 的 `kill -9` 用“临时文件未 rename”单元测试模拟，未在真机保存瞬间注入信号；Step 1 判据按模拟证据记录。
+- release 体积由 Step 0 的 3.95 MiB 增至 4.30 MiB（dialog/single-instance 插件），Step 8 再按体积线评估。
