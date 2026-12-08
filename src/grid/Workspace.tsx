@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { useEffect } from "react";
 
+import { Canvas } from "../canvas/Canvas";
+import { RelationList } from "../canvas/RelationList";
+import { useCanvasUiStore } from "../canvas/uiStore";
 import {
   MAX_TABLE_COMMENT_LENGTH,
   validateComment,
 } from "../model/identifiers";
 import { useProjectStore } from "../model/store";
-import { addTable, patchTable, removeTable } from "../model/tableOps";
+import { patchTable, removeTable } from "../model/tableOps";
 import { EditableText } from "./EditableText";
 import { validateTableName } from "./fieldRules";
 import { FieldGrid } from "./FieldGrid";
@@ -19,17 +22,27 @@ export interface WorkspaceProps {
   ) => Promise<boolean>;
 }
 
-/** Step 2 工作区：表列表 + 行内字段网格 + 索引编辑器（画布在 Step 3 接入）。 */
+/** Step 3 工作区：画布 + 选中表的字段/索引/关系检查器。 */
 export function Workspace({ requestConfirm }: WorkspaceProps) {
   const project = useProjectStore((state) => state.project);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedTableId = useCanvasUiStore((state) => state.selectedTableId);
+  const selectTable = useCanvasUiStore((state) => state.selectTable);
 
   const selected =
-    project.tables.find((table) => table.id === selectedId) ?? project.tables[0] ?? null;
+    project.tables.find((table) => table.id === selectedTableId) ?? null;
+
+  useEffect(() => {
+    if (selectedTableId && !selected) {
+      selectTable(null);
+    }
+  }, [selected, selectedTableId, selectTable]);
 
   const commitTableName = (next: string): string | null => {
+    if (!selected) {
+      return null;
+    }
     const latest = useProjectStore.getState().project;
-    const table = latest.tables.find((candidate) => candidate.id === selected?.id);
+    const table = latest.tables.find((candidate) => candidate.id === selected.id);
     if (!table) {
       return null;
     }
@@ -69,63 +82,25 @@ export function Workspace({ requestConfirm }: WorkspaceProps) {
       return;
     }
     const accepted = await requestConfirm(
-      `删除表「${selected.name}」？以它为子表或父表的关系会一并删除。`,
+      `删除表「${selected.name}」？相关关系、以及子表中指向它的外键列会一并删除。`,
       "删除",
     );
     if (!accepted) {
       return;
     }
-    const remaining = useProjectStore
-      .getState()
-      .project.tables.filter((table) => table.id !== selected.id);
     useProjectStore
       .getState()
       .updateProject((value) => removeTable(value, selected.id));
-    setSelectedId(remaining[0]?.id ?? null);
+    selectTable(null);
   };
 
   return (
     <main className="workspace">
-      <aside className="table-sidebar" aria-label="表列表">
-        <div className="sidebar-head">
-          <span>表</span>
-          <button
-            type="button"
-            onClick={() => {
-              const next = addTable(useProjectStore.getState().project);
-              useProjectStore.getState().updateProject(() => next);
-              const created = next.tables[next.tables.length - 1];
-              if (created) {
-                setSelectedId(created.id);
-              }
-            }}
-          >
-            + 新建表
-          </button>
-        </div>
-        {project.tables.length === 0 ? (
-          <p className="hint">还没有表</p>
-        ) : (
-          <ul className="table-list">
-            {project.tables.map((table) => (
-              <li key={table.id}>
-                <button
-                  type="button"
-                  className={table.id === selected?.id ? "active" : undefined}
-                  onClick={() => setSelectedId(table.id)}
-                >
-                  <strong>{table.name}</strong>
-                  <span>
-                    {table.fields.length} 字段 · {table.indexes.length} 索引
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </aside>
+      <section className="canvas-pane" aria-label="画布">
+        <Canvas />
+      </section>
 
-      <section className="table-editor" aria-label="表编辑器">
+      <aside className="inspector" aria-label="表编辑器">
         {selected ? (
           <>
             <div className="table-editor-head">
@@ -163,26 +138,17 @@ export function Workspace({ requestConfirm }: WorkspaceProps) {
               requestConfirm={requestConfirm}
             />
             <IndexEditor tableId={selected.id} />
+            <RelationList tableId={selected.id} requestConfirm={requestConfirm} />
           </>
         ) : (
           <div className="empty-state">
-            <p>还没有表。先新建一张表，再添加字段。</p>
-            <button
-              type="button"
-              onClick={() => {
-                const next = addTable(useProjectStore.getState().project);
-                useProjectStore.getState().updateProject(() => next);
-                const created = next.tables[next.tables.length - 1];
-                if (created) {
-                  setSelectedId(created.id);
-                }
-              }}
-            >
-              + 新建表
-            </button>
+            <p>点击画布中的表编辑字段；或点画布左上角「+ 新建表」。</p>
+            <p className="hint">
+              从表节点右侧锚点拖到另一张表可建立 1:N，起点是子表、落点是父表。
+            </p>
           </div>
         )}
-      </section>
+      </aside>
     </main>
   );
 }

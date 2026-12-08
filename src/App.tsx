@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
+import { useCanvasUiStore } from "./canvas/uiStore";
+import { isEditableTarget } from "./lib/dom";
 import { backend, backendErrorMessage, isBackendError } from "./lib/backend";
 import { Workspace } from "./grid/Workspace";
 import { createEmptyProject } from "./model/factory";
@@ -21,6 +23,8 @@ export default function App() {
   const project = useProjectStore((state) => state.project);
   const session = useProjectStore((state) => state.session);
   const dirty = useProjectStore(selectDirty);
+  const canUndo = useProjectStore((state) => state.history.past.length > 0);
+  const canRedo = useProjectStore((state) => state.history.future.length > 0);
   const [status, setStatus] = useState("就绪");
   const [busy, setBusy] = useState(false);
   const [draftPrompt, setDraftPrompt] = useState(false);
@@ -94,6 +98,7 @@ export default function App() {
       return;
     }
     useProjectStore.getState().replaceProject(createEmptyProject(), null);
+    useCanvasUiStore.getState().selectTable(null);
     void backend.clearDraft().catch(() => undefined);
     setStatus("已新建项目");
   }, [requestConfirm]);
@@ -109,12 +114,27 @@ export default function App() {
         setStatus("已取消打开");
         return;
       }
+      const startedAt = performance.now();
       const parsed = parseProject(opened.content);
+      const parseMs = performance.now() - startedAt;
       useProjectStore
         .getState()
         .replaceProject(parsed, { token: opened.token, path: opened.path, meta: opened.meta });
+      useCanvasUiStore.getState().selectTable(null);
       await backend.clearDraft();
-      setStatus(`已打开 ${opened.path}`);
+      if (import.meta.env.DEV) {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            setStatus(
+              `已打开 ${opened.path}（解析 ${parseMs.toFixed(0)}ms · 到首帧 ${(
+                performance.now() - startedAt
+              ).toFixed(0)}ms）`,
+            );
+          });
+        });
+      } else {
+        setStatus(`已打开 ${opened.path}`);
+      }
     } catch (error) {
       showError(error);
     } finally {
@@ -314,9 +334,23 @@ export default function App() {
       if (!event.metaKey) {
         return;
       }
-      if (event.key.toLowerCase() === "s") {
+      const key = event.key.toLowerCase();
+      if (key === "s") {
         event.preventDefault();
         void persist(false, event.shiftKey);
+        return;
+      }
+      // 输入框内交给浏览器原生撤销，不抢 Cmd+Z。
+      if (isEditableTarget(event.target)) {
+        return;
+      }
+      if (key === "z") {
+        event.preventDefault();
+        if (event.shiftKey) {
+          useProjectStore.getState().redo();
+        } else {
+          useProjectStore.getState().undo();
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -338,6 +372,20 @@ export default function App() {
         </button>
         <button type="button" onClick={() => void persist(false, true)} disabled={busy}>
           另存为…
+        </button>
+        <button
+          type="button"
+          onClick={() => useProjectStore.getState().undo()}
+          disabled={!canUndo}
+        >
+          撤销
+        </button>
+        <button
+          type="button"
+          onClick={() => useProjectStore.getState().redo()}
+          disabled={!canRedo}
+        >
+          重做
         </button>
         <span className="spacer" />
         <span className="path" title={session?.path ?? ""}>

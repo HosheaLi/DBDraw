@@ -1,7 +1,7 @@
 import { normalizeFieldForType } from "../ddl/types";
 import { createField, createTable, newId, type CreateTableOptions } from "../model/factory";
 import { makeUniqueName } from "../model/identifiers";
-import type { Field, Index, Project, Table } from "../model/types";
+import type { Field, Index, Project, Relation, Table } from "../model/types";
 
 function replaceTable(
   project: Project,
@@ -187,6 +187,9 @@ export function removeIndex(project: Project, tableId: string, indexId: string):
 
 /** 删除字段：级联清理索引列（索引列为空则删索引）与引用该字段的关系。 */
 export function removeField(project: Project, tableId: string, fieldId: string): Project {
+  const doomed = project.relations.filter(
+    (relation) => relation.childField === fieldId || relation.parentField === fieldId,
+  );
   const next = replaceTable(project, tableId, (table) => ({
     ...table,
     fields: table.fields.filter((field) => field.id !== fieldId),
@@ -198,21 +201,55 @@ export function removeField(project: Project, tableId: string, fieldId: string):
       .filter((index) => index.columns.length > 0),
   }));
 
-  return {
+  let result: Project = {
     ...next,
-    relations: next.relations.filter(
-      (relation) => relation.childField !== fieldId && relation.parentField !== fieldId,
-    ),
+    relations: next.relations.filter((relation) => !doomed.includes(relation)),
   };
+
+  // 删掉的是父表主键：子表里的外键列一并删除，避免留下孤儿列。
+  for (const relation of doomed) {
+    if (relation.parentField === fieldId) {
+      result = removeForeignKeyColumnIfUnused(result, relation);
+    }
+  }
+  return result;
 }
 
-/** 删除表：级联删除以该表为子表或父表的关系。 */
+/** 外键列已无任何关系引用时删除该列；仍被引用则原样返回。 */
+export function removeForeignKeyColumnIfUnused(
+  project: Project,
+  relation: Relation,
+): Project {
+  const stillUsed = project.relations.some(
+    (candidate) =>
+      candidate.childField === relation.childField ||
+      candidate.parentField === relation.childField,
+  );
+  if (stillUsed) {
+    return project;
+  }
+  const child = project.tables.find((table) => table.id === relation.childTable);
+  if (!child?.fields.some((field) => field.id === relation.childField)) {
+    return project;
+  }
+  return removeField(project, relation.childTable, relation.childField);
+}
+
+/** 删除表：级联删除关系，并删除其他子表中指向该表的外键列。 */
 export function removeTable(project: Project, tableId: string): Project {
-  return {
+  const doomed = project.relations.filter(
+    (relation) => relation.childTable === tableId || relation.parentTable === tableId,
+  );
+  let result: Project = {
     ...project,
     tables: project.tables.filter((table) => table.id !== tableId),
-    relations: project.relations.filter(
-      (relation) => relation.childTable !== tableId && relation.parentTable !== tableId,
-    ),
+    relations: project.relations.filter((relation) => !doomed.includes(relation)),
   };
+
+  for (const relation of doomed) {
+    if (relation.parentTable === tableId) {
+      result = removeForeignKeyColumnIfUnused(result, relation);
+    }
+  }
+  return result;
 }

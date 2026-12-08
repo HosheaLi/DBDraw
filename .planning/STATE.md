@@ -1,10 +1,10 @@
 # STATE — DBDraw
 
-更新时间：2026-12-08 23:49
+更新时间：2026-12-09 00:20
 
 ## 进度
 
-- 当前：**Step 2 完成**（2026-12-08 23:49，用户人工复测通过）。下一步 Step 3（画布与关系），将在新会话开始。
+- 当前：**Step 3 完成**（2026-12-09 00:20，待用户复测）。下一步 Step 4（一键中间表）。
 - Step 0 证据与本机实测数值：
   - 工具链：`rustc 1.100.1 (20ddd0171 2026-11-25)`、`cargo 1.100.1 (3acc79c0c 2026-11-05)`；Node v26.13.0、pnpm 10.33.0。
   - `pnpm test`：1 个测试文件 / 1 个测试通过。
@@ -38,6 +38,17 @@
   - 用户第二轮复测通过：B1（终端 TSV 换行拆列）、A5/C1（类型 Tab/Enter）、C2/C4/C5（实时红框、末行下拉）、字段/表删除。
   - 未采纳：打开时恢复上次项目（PLAN 非目标，配置只记最近路径）。
 - 下一步：Step 3（画布与关系）；本会话不开始。删除按钮视觉可在后续 UI 打磨时调整。
+- Step 3 证据与本机实测（2026-12-09 00:20）：
+  - `pnpm test`：19 个测试文件 / 115 个测试通过。新增覆盖：关系方向 A→B / B→A、命名 `<父表>_<主键>`、类型复制（含 unsigned/长度/小数位）、重复关系、重复列名、自引用、无主键/复合主键拦截、删除父表/父字段级联删子表 FK 列、删除关系删 FK 列、外键列仍被引用时保留、SET NULL 可空判定、节点/边构建、表名搜索、Cmd+F 过滤与 Enter 定位（RTL）、100 表 parse+build p50 <1s。
+  - `pnpm lint` exit 0；`pnpm build` exit 0（JS 648 kB / gzip 208 kB，含 React Flow）。
+  - 真机 GUI（`pnpm tauri dev` + `screencapture` + cliclick / AppleScript AX）：
+    - 打开 `fixtures/3tables.erd.json`：3 节点 + 2 条关系线，PK/AI/FK 标记、节点检查器、关系卡（子表侧/父表侧）正常；打开后自动适配（`maxZoom=1`）。
+    - 拖拽 order_items 右侧锚点 → users 节点主体：生成 order_items→users，列名 `users_id`、INT unsigned（复制父主键类型/unsigned）、FK 标记；`Cmd+Z` 撤销后列与关系消失（一次拖拽 = 一条 undo）。
+    - 取消 users.id 主键后再拖：底部提示「父表「users」没有主键，无法建立关系」，未生成关系。
+    - 删除父表 users 并另存 `/tmp/dbdraw-step3-deleted.erd.json`：orders 只剩 `id`（`user_id` 随关系删除）、order_items 保留 `order_id`，关系 1 条；脚本校验 relation 的 childField/parentField 均存在（`orphan check: pass`）。删除后 `Cmd+Z` 恢复 users 与 orders.user_id。
+    - 折叠 orders 为标题条（显示「2 字段」），不产生 undo；`适配窗口`、Controls 正常；`Cmd+F` 输入 `order` 过滤出 orders/order_items，Enter 定位并选中 orders；关系卡「定位」把视口居中到另一侧表。
+    - 打开 `fixtures/100tables.erd.json`：dev 状态栏 `解析 2ms · 到首帧 100ms`；拖动节点 dev 徽标 `61 FPS`。详见 `docs/perf.md`。
+  - 手动未覆盖：复合主键父表的拖拽提示（有单测；UI 自动化在拖拽落点定位上失败）；缩放 +/- 按钮未逐个点（用 Controls 存在 + 适配/拖拽代替）。
 
 ## 决策
 
@@ -79,14 +90,25 @@
 | 2026-12-08 | 字段/表删除提前到 Step 2 实现，带级联与 HTML 确认 | 首轮人工测试指出无删除入口；删除级联属 PLAN Step 3，直接用户要求优先，逻辑已用单测固化 |
 | 2026-12-08 | ENUM/SET 仍按“每行一个值”，增加 chip 预览而非逗号分隔 | 值本身允许逗号（PLAN §4），逗号分隔会破坏合法值；用预览提升宽度利用 |
 | 2026-12-08 | 允许多个 pk（复合主键），不作错误拦截 | PLAN §3 未禁止，Step 3 只拦截“无主键/复合主键父表拖关系”；加提示避免误判 |
+| 2026-12-09 | 关系创建：起点=子表、落点=父表；默认 `RESTRICT/RESTRICT`；拒绝重复关系/重名列/无主键/复合主键父表 | 遵循 PLAN §4 方向约定；RESTRICT 保守，用户可在关系卡改 CASCADE / SET NULL |
+| 2026-12-09 | 关系线用“底部→顶部”锚点渲染，右侧蓝色锚点只用于拖拽建关系 | 3 表横向排布时右→左直连会从节点背后穿过、箭头被遮（截图确认）；改底→顶后走线可见 |
+| 2026-12-09 | 删除父表/父字段时同时删除子表 FK 列；删除关系时该列无其他关系引用也删除 | 满足判据“删除父表后子表无孤儿 FK 列”；`removeField/removeTable` 复用同一清理逻辑，单测覆盖 |
+| 2026-12-09 | 增加撤销/重做按钮 + `Cmd+Z` / `Cmd+Shift+Z`（输入框内不抢，交给原生撤销） | PLAN §4 要求删除可恢复，Step 2 之前没有入口 |
+| 2026-12-09 | dev-only 性能读数：打开耗时写入状态栏、拖拽显示 FPS 徽标 | 计划要求记录打开 <1s 与拖动 FPS；生产构建由 `import.meta.env.DEV` 剔除 |
+| 2026-12-09 | `fixtures/100tables.erd.json` 由 `scripts/gen-fixture.ts` + 固定种子生成，`pnpm gen:fixture` 可重建 | 产物入库便于审阅；Node 26 原生剥离类型，不新增依赖 |
+| 2026-12-09 | 项目切换时自动 `fitView`（`maxZoom=1`），并清空 notice/FPS | 实测打开新项目仍沿用上个项目的缩放，导致只看到一角 |
+| 2026-12-09 | “禁止拖拽非法父表”实现为“拖到非法父表时拒绝并提示” | 拖拽开始前无法预知落点，不能预先禁用起点锚点 |
 
 ## 阻塞
 
-- **MySQL root 认证失败**：`mysql -uroot -e 'SELECT VERSION()'` → `ERROR 1045`；无 `~/.my.cnf` / `~/.mylogin.cnf`。Step 5 前需建 `dbdraw_test` 库与受限用户，凭据放 `~/.my.cnf`（600）。Step 2 无阻塞。
+- **MySQL root 认证失败**：`mysql -uroot -e 'SELECT VERSION()'` → `ERROR 1045`；无 `~/.my.cnf` / `~/.mylogin.cnf`。Step 5 前需建 `dbdraw_test` 库与受限用户，凭据放 `~/.my.cnf`（600）。Step 3 无阻塞。
 
 ## 风险
 
-- 100 表 + React Flow 的拖动性能未实测；Step 3 用 fixture 量化，记录 FPS/p95。
+- 100 表拖动 FPS 实测 61（60Hz 上限），无法区分是否掉帧；Step 7 加 dagre 后重测。
+- 折叠状态按表 id 存在 UI store，跨文件打开若表 id 相同会沿用（不进模型、不产生 undo）；是否按文件重置待确认。
+- 复合主键父表拦截只有单测证据，用户复测时可手动补一次。
+- 关系线走“底部→顶部”，Step 7 改为 dagre 纵向布局后需复核走线。
 - 内存 150MB 需按 app + WebContent 汇总测；只看 app RSS 会假通过。
 - MySQL 9.7.4 为 innovation release；NAS 版本未验证；DDL 以 `dbdraw_test` 真库为准。
 - Java 17 为生成基线；JPA/MP 编译需 test 依赖，不能只人工看。

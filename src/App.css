@@ -101,28 +101,6 @@ body,
   margin: 0 0 16px;
 }
 
-.table-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-  max-width: 420px;
-}
-
-.table-list li {
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 12px;
-  border: 1px solid #ddd;
-  border-radius: 6px;
-  background: #fff;
-}
-
-.table-list span {
-  color: #6b6b6b;
-}
-
 .statusbar {
   padding: 6px 12px;
   border-top: 1px solid #d9d9d9;
@@ -157,16 +135,10 @@ body,
     border-color: #5c5230;
   }
 
-  .table-list li {
-    background: #262626;
-    border-color: #3a3a3a;
-  }
-
   .meta,
   .hint,
   .path,
-  .statusbar,
-  .table-list span {
+  .statusbar {
     color: #a0a0a0;
   }
 }
@@ -241,27 +213,7 @@ body,
   overflow: hidden;
 }
 
-.table-sidebar {
-  width: 220px;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  overflow: auto;
-  border-right: 1px solid #e0e0e0;
-  background: #fbfbfb;
-}
-
-.sidebar-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-weight: 600;
-}
-
-.sidebar-head button,
-.table-editor button,
+.inspector button,
 .index-editor button,
 .empty-state button {
   font: inherit;
@@ -270,50 +222,6 @@ body,
   border-radius: 5px;
   background: #fff;
   cursor: pointer;
-}
-
-.table-sidebar .table-list {
-  display: block;
-  max-width: none;
-  margin: 0;
-}
-
-.table-sidebar .table-list li {
-  display: block;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-.table-sidebar .table-list button {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  padding: 5px 8px;
-  text-align: left;
-  border: 1px solid transparent;
-  border-radius: 5px;
-  background: transparent;
-  cursor: pointer;
-  font: inherit;
-}
-
-.table-sidebar .table-list button.active {
-  background: #e8f0fe;
-  border-color: #b6cffb;
-}
-
-.table-sidebar .table-list button span {
-  font-size: 11px;
-}
-
-.table-editor {
-  flex: 1;
-  min-width: 0;
-  overflow: auto;
-  padding: 20px 24px 40px;
 }
 
 .table-editor-head {
@@ -688,16 +596,6 @@ body,
 }
 
 @media (prefers-color-scheme: dark) {
-  .table-sidebar {
-    background: #252525;
-    border-color: #3a3a3a;
-  }
-
-  .table-sidebar .table-list button.active {
-    background: #1d3557;
-    border-color: #2f5c8f;
-  }
-
   .title-field > span,
   .comment-field > span,
   .error-text {
@@ -776,5 +674,381 @@ body,
 
   .type-options li.active {
     background: #1d3557;
+  }
+}
+
+/* Step 3：画布与关系 */
+.canvas-pane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.inspector {
+  width: 560px;
+  flex: none;
+  overflow: auto;
+  padding: 16px 20px 40px;
+  border-left: 1px solid #e0e0e0;
+  background: #fbfbfb;
+}
+
+.inspector .table-editor-head {
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: flex-end;
+}
+
+.inspector .title-field .cell-input {
+  width: 180px;
+}
+
+.inspector .comment-field {
+  flex: 1 1 240px;
+}
+
+.inspector .comment-field .cell-input {
+  width: 100%;
+}
+
+.canvas-toolbar {
+  display: flex;
+  gap: 6px;
+}
+
+.canvas-toolbar button {
+  font: inherit;
+  padding: 4px 10px;
+  border: 1px solid #c9c9c9;
+  border-radius: 5px;
+  background: #fff;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.table-node {
+  width: 240px;
+  overflow: hidden;
+  border: 1px solid #cfd4da;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  font-size: 12px;
+}
+
+.table-node.selected {
+  border-color: #1677ff;
+  box-shadow:
+    0 0 0 2px rgba(22, 119, 255, 0.25),
+    0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+.table-node-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid #e3e7ec;
+  background: #f3f6fa;
+  font-weight: 600;
+}
+
+.table-node-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table-node-toggle {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #555;
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.table-node-toggle:hover {
+  background: #e6ebf2;
+}
+
+.table-node-fields {
+  margin: 0;
+  padding: 2px 0;
+  list-style: none;
+}
+
+.table-node-fields li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 8px;
+}
+
+.table-node-field-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table-node-field-type {
+  max-width: 96px;
+  overflow: hidden;
+  color: #6b7280;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table-node-field-badges {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.table-node-field-badges em {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: #e8f0fe;
+  color: #1a56b0;
+  font-size: 9px;
+  font-style: normal;
+}
+
+.table-node-summary {
+  padding: 4px 8px;
+  color: #8a8f98;
+  font-size: 11px;
+}
+
+.table-node-handle {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #fff;
+  background: #1677ff;
+}
+
+/* 顶部/底部锚点：只用于关系线吸附，弱化显示。 */
+.table-node-anchor {
+  width: 9px;
+  height: 9px;
+  border: 2px solid #fff;
+  background: #a9b4c0;
+}
+
+.canvas-notice {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  z-index: 5;
+  max-width: 70%;
+  padding: 6px 12px;
+  transform: translateX(-50%);
+  border: 1px solid #f0c27b;
+  border-radius: 6px;
+  background: #fff4e5;
+  color: #7a4b00;
+  font-size: 12px;
+}
+
+.perf-badge {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 5;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 11px;
+}
+
+.canvas-search {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 20;
+  width: min(420px, 70%);
+  padding: 10px;
+  transform: translateX(-50%);
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+
+.canvas-search input {
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  font: inherit;
+}
+
+.canvas-search ul {
+  max-height: 260px;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.canvas-search li button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.canvas-search li button:hover {
+  background: #eef3fb;
+}
+
+.canvas-search-empty {
+  padding: 6px 8px;
+  color: #888;
+  font-size: 12px;
+}
+
+.relation-cards {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.relation-card {
+  padding: 8px 10px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.relation-card-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.relation-card-row button {
+  font: inherit;
+  padding: 2px 8px;
+  border: 1px solid #c9c9c9;
+  border-radius: 5px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.relation-role {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #eef3fb;
+  color: #1a56b0;
+  font-size: 10px;
+}
+
+.relation-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.relation-actions {
+  display: flex;
+  gap: 16px;
+  margin-top: 6px;
+}
+
+.relation-actions label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #6b6b6b;
+  font-size: 11px;
+}
+
+.relation-actions select {
+  padding: 2px 4px;
+  border: 1px solid #ddd;
+  border-radius: 3px;
+  font: inherit;
+}
+
+@media (prefers-color-scheme: dark) {
+  .inspector {
+    border-color: #3a3a3a;
+    background: #252525;
+  }
+
+  .canvas-toolbar button {
+    color: #e8e8e8;
+    border-color: #4a4a4a;
+    background: #2f2f2f;
+  }
+
+  .table-node {
+    border-color: #4a4a4a;
+    background: #262626;
+  }
+
+  .table-node-head {
+    border-color: #3a3a3a;
+    background: #2f343b;
+  }
+
+  .table-node-toggle:hover {
+    background: #3a3f46;
+  }
+
+  .table-node-field-type,
+  .table-node-summary {
+    color: #9aa0a6;
+  }
+
+  .canvas-search,
+  .relation-card {
+    border-color: #4a4a4a;
+    background: #2b2b2b;
+  }
+
+  .canvas-search input {
+    color: #e8e8e8;
+    border-color: #4a4a4a;
+    background: #222;
+  }
+
+  .canvas-search li button:hover {
+    background: #1d3557;
+  }
+
+  .relation-card-row button {
+    color: #e8e8e8;
+    border-color: #4a4a4a;
+    background: #383838;
+  }
+
+  .canvas-notice {
+    border-color: #6b5a30;
+    background: #3a3320;
+    color: #f0d8a0;
   }
 }
