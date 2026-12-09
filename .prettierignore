@@ -4,3 +4,4 @@ coverage
 src-tauri/target
 src-tauri/gen
 pnpm-lock.yaml
+src/model/schemaV1Validator.generated.js

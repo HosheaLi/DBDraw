@@ -3,7 +3,15 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", "coverage", "node_modules", "src-tauri"] },
+  {
+    ignores: [
+      "dist",
+      "coverage",
+      "node_modules",
+      "src-tauri",
+      "src/model/schemaV1Validator.generated.js",
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

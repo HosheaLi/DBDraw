@@ -1,15 +1,10 @@
-import Ajv from "ajv";
-
-import schema from "../../fixtures/schema/v1.json";
 import { migrateProject, ProjectParseError } from "./migrate";
+import { validate as validateSchema } from "./schemaV1Validator.generated.js";
 import type { Project } from "./types";
 
 export { ProjectParseError } from "./migrate";
 
 export const MAX_PROJECT_BYTES = 32 * 1024 * 1024;
-
-const ajv = new Ajv({ allErrors: true, strict: false });
-const validateSchema = ajv.compile(schema);
 
 function collectIds(project: Project): string[] {
   const issues: string[] = [];

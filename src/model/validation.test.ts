@@ -5,6 +5,7 @@ import v0Fixture from "../../fixtures/migrate/v0.erd.json";
 import { createEmptyProject } from "./factory";
 import { serializeProject } from "./serialize";
 import { readSchemaVersion } from "./migrate";
+import validatorSource from "./schemaV1Validator.generated.js?raw";
 import { parseProject, validateProject } from "./validation";
 
 function fixtureText(): string {
@@ -30,6 +31,12 @@ describe("项目序列化与校验", () => {
     expect(() => parseProject("{not json")).toThrowError(
       expect.objectContaining({ code: "invalid_json" }),
     );
+  });
+
+  it("生成的校验器不含 eval/require（生产 CSP 无 unsafe-eval）", () => {
+    expect(validatorSource).not.toContain("new Function");
+    expect(validatorSource).not.toContain("require(");
+    expect(validatorSource).not.toMatch(/\beval\(/);
   });
 
   it("readSchemaVersion 读取原始版本，损坏输入返回 null", () => {

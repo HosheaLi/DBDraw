@@ -47,6 +47,7 @@ pnpm tauri dev        # 开发运行
 pnpm test             # Vitest（不依赖数据库）
 pnpm lint
 pnpm build            # tsc + vite
+pnpm gen:schema-validator  # schema 变更后重新生成无 eval 的校验器
 PATH="$HOME/.cargo/bin:$PATH" pnpm tauri build
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
@@ -98,6 +99,7 @@ scripts/verify-java
 - 保存为同目录临时文件 + fsync + rename，旧文件保留 `.bak`；写后回读校验。
 - SQL/Java 导出不覆盖用户目录中的其他文件；同名文件先确认，失败回滚已写文件。
 - 运行时无网络请求；`lsof -i` 实测 app 与 WebContent 均无外联。
+- JSON Schema 校验器在构建期预编译（Ajv standalone），生产 CSP 不放开 `unsafe-eval`。
 - 不硬编码凭据；`.my.cnf`、`.env`、`*.local.json` 不入库。
 
 ## 许可证

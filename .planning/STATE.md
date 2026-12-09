@@ -1,10 +1,10 @@
 # STATE — DBDraw
 
-更新时间：2026-12-09 10:19
+更新时间：2026-12-09 10:37
 
 ## 进度
 
-- 当前：**Step 8 未通过（用户决定不再补测冷启动）**（2026-12-09 10:19）：构建/体积/内存/外联/README/热启动已记录；冷启动按计划定义仍未验证，GitHub release 无远端。
+- 当前：**Step 8 未通过（白屏已修复，冷启动需重测）**（2026-12-09 10:37）：发布包可正常渲染；用户重启实测 855ms 对应白屏首帧，修复后尚未再次重启复测；GitHub release 无远端。
 - Step 0 证据与本机实测数值：
   - 工具链：`rustc 1.100.1 (20ddd0171 2026-11-25)`、`cargo 1.100.1 (3acc79c0c 2026-11-05)`；Node v26.13.0、pnpm 10.33.0。
   - `pnpm test`：1 个测试文件 / 1 个测试通过。
@@ -80,6 +80,12 @@
   - 热启动到窗口：**499 ms**（`open -a` 到 System Events 读到窗口；非计划定义的冷启动）。
   - README 已写：功能/非目标、粘贴 vs Excel 文件导入、真库验证步骤、未签名安装、无自动更新、配置路径、目录职责。
   - **未完成**：冷启动（定义“重启后到首帧”）未测；用户 2026-12-09 确认按热启动 499ms 记录、Step 8 不声明通过；无 git remote，GitHub release 未发布；干净 Mac 安装无法在本机复现。已提供 `scripts/measure-startup`，重启后可补测。
+- Step 8 白屏事件（2026-12-09 10:37）：
+  - 现象：release 应用打开白屏；DevTools Console 报 `EvalError: Refused to evaluate a string as JavaScript because 'unsafe-eval' ... is not an allowed source of script` 与 `Error compiling schema`。
+  - 根因：`src/model/validation.ts` 在模块加载时用 Ajv 运行时编译 JSON Schema，Ajv 通过 `new Function` 生成校验函数；生产 CSP `script-src 'self'`（无 `unsafe-eval`）阻止，模块初始化抛错，React 未挂载。
+  - 修复：`scripts/gen-schema-validator.ts` 用 Ajv standalone 预编译 `fixtures/schema/v1.json`，生成 `src/model/schemaV1Validator.generated.js`（内联 `ucs2length`，无 `eval`/`new Function`/`require`）；`validation.ts` 改为直接导入。CSP 保持严格，未加 `unsafe-eval`。
+  - 回归：`src/model/validation.test.ts` 新增“生成校验器不含 eval/require”断言；`pnpm test` 31 文件 / 188 测试通过。
+  - 修复后 release 复测：窗口正常渲染（截图 `/tmp/dbdraw-final.png`）；app 4.43 MiB / dmg 2.14 MiB；空闲内存 app RSS 111,696 KB + WebContent 56,896 KB ≈ **164.6 MiB**；`lsof -nP -i -a -p <app>` exit 1（无 socket）；热启动 **345 ms**。冷启动（重启后到首帧）仍需再次重启复测；用户此前 855 ms 对应白屏，不能算可用首帧。
 
 ## 决策
 
@@ -148,10 +154,12 @@
 | 2026-12-09 | 节点尺寸按模型字段数/折叠状态估算（240×表头31+行20，摘要26），不读 DOM | 布局纯函数可测、无首帧测量抖动；尺寸略大时由 dagre 间距吸收 |
 | 2026-12-09 | 交叉数用节点中心直线近似，仅记基线 | 实际渲染为曲线，精确交叉数成本高且计划不要求零交叉 |
 | 2026-12-09 | Step 8 冷启动按用户决定只记录热启动 499ms，不声明 Step 8 通过 | 计划定义冷启动为“重启后到首帧”，未重启就不能用热启动替代 |
+| 2026-12-09 | JSON Schema 校验器改为构建期 Ajv standalone，生产 CSP 不放开 `unsafe-eval` | 白屏根因是 Ajv 运行时 `new Function` 被 CSP 拦截；预编译同时守住“不用 eval”红线 |
+| 2026-12-09 | 修复后 855ms 冷启动作废，需再重启测一次 | 该次首帧是白屏，不能算“可用首帧”；热启动 345ms 不能替代冷启动 |
 
 ## 阻塞
 
-- **Step 8 冷启动**：计划定义为“重启后到首帧”，需要用户重启本机后复测；本轮不能代用户重启。GitHub release 因仓库无 remote 未发布；干净 Mac 安装步骤未实测。
+- **Step 8 冷启动**：白屏修复后需要用户再次重启本机后运行 `scripts/measure-startup`；此前 855ms 是白屏首帧，作废。GitHub release 因仓库无 remote 未发布；干净 Mac 安装步骤未实测。
 - MySQL/DDL/Java 无阻塞。MySQL 9.7.4 可用：账号 `dbdraw_test`（临时测试库，凭据在 `~/.my.cnf`，600）；该账号无 DROP/CREATE DATABASE 权限，verify 脚本按“清空库内表”处理。
 
 ## 风险
