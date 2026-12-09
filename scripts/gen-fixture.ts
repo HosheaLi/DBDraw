@@ -201,7 +201,7 @@ function build(): { project: unknown; relationCount: number } {
   }
 
   return {
-    project: { schemaVersion: 0, name: "100 表性能 fixture", tables, relations },
+    project: { schemaVersion: 1, name: "100 表性能 fixture", tables, relations },
     relationCount: relations.length,
   };
 }

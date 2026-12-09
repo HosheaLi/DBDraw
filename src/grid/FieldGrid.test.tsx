@@ -13,7 +13,7 @@ function seed(fields: Field[]): string {
     fields,
   };
   useProjectStore.getState().replaceProject({
-    schemaVersion: 0,
+    schemaVersion: 1,
     name: "测试项目",
     tables: [table],
     relations: [],

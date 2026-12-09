@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 0,
+  "name": "三表联调",
+  "tables": [
+    {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "name": "users",
+      "comment": "用户",
+      "x": 0,
+      "y": 0,
+      "fields": [
+        {
+          "id": "11111111-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+          "name": "id",
+          "type": "INT",
+          "unsigned": true,
+          "notNull": true,
+          "pk": true,
+          "autoInc": true,
+          "defaultKind": "string",
+          "comment": "主键"
+        },
+        {
+          "id": "11111111-aaaa-4aaa-8aaa-aaaaaaaaaaa2",
+          "name": "name",
+          "type": "VARCHAR",
+          "len": 64,
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "用户名"
+        }
+      ],
+      "indexes": [
+        {
+          "id": "11111111-bbbb-4bbb-8bbb-bbbbbbbbbbb1",
+          "name": "uk_users_name",
+          "columns": [
+            {
+              "fieldId": "11111111-aaaa-4aaa-8aaa-aaaaaaaaaaa2"
+            }
+          ],
+          "unique": true,
+          "type": "BTREE"
+        }
+      ]
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "name": "orders",
+      "comment": "订单",
+      "x": 320,
+      "y": 0,
+      "fields": [
+        {
+          "id": "22222222-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+          "name": "id",
+          "type": "BIGINT",
+          "unsigned": true,
+          "notNull": true,
+          "pk": true,
+          "autoInc": true,
+          "defaultKind": "string",
+          "comment": "主键"
+        },
+        {
+          "id": "22222222-aaaa-4aaa-8aaa-aaaaaaaaaaa2",
+          "name": "user_id",
+          "type": "INT",
+          "unsigned": true,
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "用户外键"
+        }
+      ],
+      "indexes": [
+        {
+          "id": "22222222-bbbb-4bbb-8bbb-bbbbbbbbbbb1",
+          "name": "idx_orders_user_id",
+          "columns": [
+            {
+              "fieldId": "22222222-aaaa-4aaa-8aaa-aaaaaaaaaaa2"
+            }
+          ],
+          "unique": false,
+          "type": "BTREE"
+        }
+      ]
+    },
+    {
+      "id": "33333333-3333-4333-8333-333333333333",
+      "name": "order_items",
+      "comment": "订单明细",
+      "x": 640,
+      "y": 0,
+      "fields": [
+        {
+          "id": "33333333-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+          "name": "id",
+          "type": "BIGINT",
+          "unsigned": true,
+          "notNull": true,
+          "pk": true,
+          "autoInc": true,
+          "defaultKind": "string",
+          "comment": "主键"
+        },
+        {
+          "id": "33333333-aaaa-4aaa-8aaa-aaaaaaaaaaa2",
+          "name": "order_id",
+          "type": "BIGINT",
+          "unsigned": true,
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "订单外键"
+        }
+      ],
+      "indexes": [
+        {
+          "id": "33333333-bbbb-4bbb-8bbb-bbbbbbbbbbb1",
+          "name": "idx_order_items_order_id",
+          "columns": [
+            {
+              "fieldId": "33333333-aaaa-4aaa-8aaa-aaaaaaaaaaa2"
+            }
+          ],
+          "unique": false,
+          "type": "BTREE"
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "id": "44444444-4444-4444-8444-444444444441",
+      "childTable": "22222222-2222-4222-8222-222222222222",
+      "childField": "22222222-aaaa-4aaa-8aaa-aaaaaaaaaaa2",
+      "parentTable": "11111111-1111-4111-8111-111111111111",
+      "parentField": "11111111-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+      "onDelete": "CASCADE",
+      "onUpdate": "RESTRICT"
+    },
+    {
+      "id": "44444444-4444-4444-8444-444444444442",
+      "childTable": "33333333-3333-4333-8333-333333333333",
+      "childField": "33333333-aaaa-4aaa-8aaa-aaaaaaaaaaa2",
+      "parentTable": "22222222-2222-4222-8222-222222222222",
+      "parentField": "22222222-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+      "onDelete": "CASCADE",
+      "onUpdate": "RESTRICT"
+    }
+  ]
+}

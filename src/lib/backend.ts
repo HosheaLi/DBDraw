@@ -60,8 +60,16 @@ export const backend = {
     return invoke<OpenedProject>("save_project_as", { content, suggestedName });
   },
 
+  exportSql(content: string, suggestedName?: string): Promise<string> {
+    return invoke<string>("export_sql", { content, suggestedName });
+  },
+
   reloadProject(token: string): Promise<ReloadedProject> {
     return invoke<ReloadedProject>("reload_project", { token });
+  },
+
+  backupMigration(token: string, version: number): Promise<string> {
+    return invoke<string>("backup_migration", { token, version });
   },
 
   writeDraft(

@@ -1,0 +1,186 @@
+{
+  "courses": {
+    "engine": "InnoDB",
+    "collation": "utf8mb4_0900_ai_ci",
+    "comment": "",
+    "columns": [
+      {
+        "name": "id",
+        "type": "bigint",
+        "nullable": "NO",
+        "default": null,
+        "extra": "auto_increment",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "title",
+        "type": "varchar(120)",
+        "nullable": "NO",
+        "default": null,
+        "extra": "",
+        "charset": "utf8mb4",
+        "collation": "utf8mb4_0900_ai_ci",
+        "comment": ""
+      }
+    ],
+    "indexes": [
+      {
+        "name": "PRIMARY",
+        "unique": true,
+        "type": "BTREE",
+        "columns": [
+          {
+            "name": "id",
+            "prefix": null
+          }
+        ]
+      }
+    ],
+    "foreignKeys": []
+  },
+  "enrollments": {
+    "engine": "InnoDB",
+    "collation": "utf8mb4_0900_ai_ci",
+    "comment": "",
+    "columns": [
+      {
+        "name": "id",
+        "type": "int",
+        "nullable": "NO",
+        "default": null,
+        "extra": "auto_increment",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "students_id",
+        "type": "int unsigned",
+        "nullable": "NO",
+        "default": null,
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "courses_id",
+        "type": "bigint",
+        "nullable": "NO",
+        "default": null,
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      }
+    ],
+    "indexes": [
+      {
+        "name": "idx_enrollments_courses_id",
+        "unique": false,
+        "type": "BTREE",
+        "columns": [
+          {
+            "name": "courses_id",
+            "prefix": null
+          }
+        ]
+      },
+      {
+        "name": "PRIMARY",
+        "unique": true,
+        "type": "BTREE",
+        "columns": [
+          {
+            "name": "id",
+            "prefix": null
+          }
+        ]
+      },
+      {
+        "name": "uk_enrollments_students_courses",
+        "unique": true,
+        "type": "BTREE",
+        "columns": [
+          {
+            "name": "students_id",
+            "prefix": null
+          },
+          {
+            "name": "courses_id",
+            "prefix": null
+          }
+        ]
+      }
+    ],
+    "foreignKeys": [
+      {
+        "name": "fk_enrollments_courses",
+        "columns": [
+          "courses_id"
+        ],
+        "refTable": "courses",
+        "refColumns": [
+          "id"
+        ],
+        "onDelete": "CASCADE",
+        "onUpdate": "CASCADE"
+      },
+      {
+        "name": "fk_enrollments_students",
+        "columns": [
+          "students_id"
+        ],
+        "refTable": "students",
+        "refColumns": [
+          "id"
+        ],
+        "onDelete": "CASCADE",
+        "onUpdate": "CASCADE"
+      }
+    ]
+  },
+  "students": {
+    "engine": "InnoDB",
+    "collation": "utf8mb4_0900_ai_ci",
+    "comment": "",
+    "columns": [
+      {
+        "name": "id",
+        "type": "int unsigned",
+        "nullable": "NO",
+        "default": null,
+        "extra": "auto_increment",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "name",
+        "type": "varchar(64)",
+        "nullable": "NO",
+        "default": null,
+        "extra": "",
+        "charset": "utf8mb4",
+        "collation": "utf8mb4_0900_ai_ci",
+        "comment": ""
+      }
+    ],
+    "indexes": [
+      {
+        "name": "PRIMARY",
+        "unique": true,
+        "type": "BTREE",
+        "columns": [
+          {
+            "name": "id",
+            "prefix": null
+          }
+        ]
+      }
+    ],
+    "foreignKeys": []
+  }
+}

@@ -1,10 +1,10 @@
 # STATE — DBDraw
 
-更新时间：2026-12-09 09:22
+更新时间：2026-12-09 09:41
 
 ## 进度
 
-- 当前：**Step 4 完成**（2026-12-09 09:22）。下一步 Step 5（MySQL 9 DDL），受 MySQL 凭据阻塞，见「阻塞」。
+- 当前：**Step 5 完成**（2026-12-09 09:41）。下一步 Step 6（Java 实体）。
 - Step 0 证据与本机实测数值：
   - 工具链：`rustc 1.100.1 (20ddd0171 2026-11-25)`、`cargo 1.100.1 (3acc79c0c 2026-11-05)`；Node v26.13.0、pnpm 10.33.0。
   - `pnpm test`：1 个测试文件 / 1 个测试通过。
@@ -54,6 +54,14 @@
   - `pnpm lint` exit 0；`pnpm build` exit 0（tsc + vite；无新增依赖）。
   - UI：Vite dev + Playwright（Chrome）实测——工具栏「中间表…」→ 点 users 再点 orders → 浮层预览 `users_orders`、`users_id` INT unsigned、`orders_id` BIGINT、`uk_users_orders_users_orders`、`fk_users_orders_users` / `fk_users_orders_orders`；同表第二次点击提示「同一张表不能重复选择」；中间表名改 `users` 时创建按钮禁用；创建后 3 表 2 关系，`Cmd+Z` 一次回到 2 表 0 关系（undo 1 条）。
   - 截图（临时，未入库）：`/tmp/dbdraw-step4-2-dialog.png`、`/tmp/dbdraw-step4-4-created.png`。
+ - Step 5 证据与本机实测（2026-12-09 09:41）：
+  - MySQL 9.7.4（客户端/服务端一致）；`dbdraw_test` 用户对 `dbdraw_test.*` 有 ALL，但无 DROP/CREATE DATABASE 权限，凭据放 `~/.my.cnf`（600，不入库）。
+  - `pnpm test`：26 个测试文件 / 163 个测试通过。新增黄金文件 `fixtures/golden/{types,relations,middle-table,drop}.sql`（`toMatchFileSnapshot`）与三份 `fixtures/golden/facts/*.json`；实际执行过一次 `pnpm test -u`（MySQL 要求 DATE 默认值为 `(CURRENT_DATE)`），diff 已人工审阅。
+  - `scripts/verify-ddl` exit 0：无 DROP 两轮各 9 表/56 列/21 索引/5 外键；DROP 两轮各 5 表/16 列/11 索引/3 外键；警告仅白名单 3674（SPATIAL 无 SRID）与 1051（DROP IF EXISTS 首轮 Note）；错误目标库被 `USE` 行拒绝。
+  - `pnpm lint` exit 0；`pnpm build` exit 0；`cargo test --manifest-path src-tauri/Cargo.toml` 9 passed（新增 SQL 原子写、迁移 `.bak.vN`）。
+  - 真库实测差异（已写进实现）：`DEFAULT CURRENT_DATE` 在 9.7.4 报 1064，必须 `DEFAULT (CURRENT_DATE)`；information_schema 归一为 `curdate()`/`curtime()`；SPATIAL 索引 `SUB_PART=32`；DECIMAL 默认 `0` 归一为 `0.00`。
+  - 导出 UI（Vite + Playwright/Chrome）：全部表/当前表（含父表）范围、目标库、DROP 必填、缺父表提示均正常；`export_sql` 由 Rust 原子文本写入，前端不碰路径。
+  - 模型冻结：`CURRENT_SCHEMA_VERSION=1`；v0→v1 仅版本号；schema 升为 `fixtures/schema/v1.json`；打开旧版本先写 `<file>.bak.v0`（已存在不覆盖），草稿恢复时备份失败不阻断。
 
 ## 决策
 
@@ -106,11 +114,18 @@
 | 2026-12-09 | 中间表入口：画布工具栏「中间表…」→ 点两张表（先左后右）→ 浮层预览可改表名/列名 | 满足 §4“点击顺序”；浮层不阻塞画布，不新增模态编辑流 |
 | 2026-12-09 | 中间表两侧外键列 NOT NULL（而非可空），两条关系均 CASCADE；一次创建只产生一条 undo | 唯一索引下 NULL 允许重复关联行；整次创建走一次 updateProject |
 | 2026-12-09 | 索引/FK 超长名：前 55 字符 + `_` + 8 位 FNV-1a hash；中间表名超 64 直接禁用 | 确定性命名且 ≤64；表名超长按 §4 禁用而不是自动截断 |
-| 2026-12-09 | 中间表 FK 名不入模型，由纯函数 `middleTableNames()` 生成并在浮层展示 | §3 模型没有 FK 名字段；Step 5 DDL 需复用同一规则 |
+| 2026-12-09 | 中间表 FK 名不入模型，由纯函数 `middleTableNames()` 生成并在浮层展示 | §3 模型没有 FK 名字段；Step 5 DDL 复用同一规则 |
+| 2026-12-09 | Step 5 真库验证清空 `dbdraw_test` 内所有表，而不是 DROP/CREATE DATABASE | 受限用户无库级权限；清空表已达到“无残留导致假通过”的目的 |
+| 2026-12-09 | 表达式默认值按类型细分：DATE 仅 CURRENT_DATE、TIME 仅 CURRENT_TIME、DATETIME/TIMESTAMP 仅 CURRENT_TIMESTAMP(n)；DATE/TIME 渲染加括号 | MySQL 9.7.4 实测 `DEFAULT CURRENT_DATE` 1064，`DEFAULT (CURRENT_DATE)` 才成立 |
+| 2026-12-09 | FK 名 `fk_<child>_<parent>`，同一对表多条关系追加 `_1/_2`；不再无条件带序号 | 同时满足 §4 中间表命名与 §5 冲突消歧 |
+| 2026-12-09 | 自增/主键列在 facts 中按 MySQL 语义归一为非空；SPATIAL 索引前缀 32、DECIMAL 默认补零 | information_schema 的实际归一行为，避免比对假失败 |
+| 2026-12-09 | `schemaVersion=1` 冻结；打开旧版本先写 `.bak.v<old>`，迁移只提升版本号 | PLAN Step 5 要求；当前模型形状不再变，后续只增不改 |
+| 2026-12-09 | 导出范围：全部表 / 当前表（默认递归父表；关闭时提示缺表并省略外键） | 满足 §5 复制单表要求，且缺表脚本仍可独立执行 |
+| 2026-12-09 | SQL 导出走 Rust `export_sql` 原子文本写，不经前端文件 IO | 守住“文件 IO 只走 Rust”的红线 |
 
 ## 阻塞
 
-- **MySQL root 认证失败**：`mysql -uroot -e 'SELECT VERSION()'` → `ERROR 1045`；无 `~/.my.cnf` / `~/.mylogin.cnf`。Step 5 前需建 `dbdraw_test` 库与受限用户，凭据放 `~/.my.cnf`（600）。Step 3/4 无阻塞；Step 5 起被此项阻塞。
+- 无阻塞。MySQL 9.7.4 可用：账号 `dbdraw_test`（临时测试库，凭据在 `~/.my.cnf`，600）；该账号无 DROP/CREATE DATABASE 权限，verify 脚本按“清空库内表”处理。
 
 ## 风险
 
@@ -130,5 +145,9 @@
 - Step 2 允许“红框但模型暂时非法”（如自增未设主键/唯一键、ENUM 未填值）；保存前整体校验与 DDL 拦截在 Step 5 落地。
 - 字段/表删除已提前实现；删除父字段会删除引用它的关系，Step 3 画布删除时需复用同一套 `removeField/removeTable` 级联逻辑。
 - Step 2 删除按钮视觉被用户标注“功能正常但不美观”，留到 UI 打磨阶段调整。
-- Step 4 的 FK 名未写入模型：Step 5 DDL 必须复用 `middleTableNames()` 的 `fk_<child>_<parent>` 规则；若 Step 5 采用 §5 的 `fk_<child>_<parent>_<n>`，需先对齐并补测试。
 - 中间表外键列 NOT NULL 与 CASCADE 是本次决策，PLAN §4 未写死；若用户要求可空，改 `foreignKeyField(..., false)` 并补 SET NULL 场景。
+- `GEOMETRY` + SPATIAL 索引在 MySQL 9.7.4 产生 3674 提示（无 SRID），索引无法被优化器使用；v1 模型没有 SRID 字段，已白名单该警告，后续加 SRID 时需重评。
+- DDL 与 facts 共用同一套类型渲染/命名；information_schema 比对能抓实现错误，但若渲染规则本身理解错，仍可能两边同时错，黄金 SQL 是第二 oracle。
+- `dbdraw_test` 是用户提供的临时测试库；凭据仅在 `~/.my.cnf`，换机或清理后需重建。
+- DROP 只覆盖导出范围里的表；若库中存在范围外且被引用的表，执行 DROP 仍可能被外部外键阻塞（产品不负责清理范围外表）。
+- `schemaVersion=1` 后字段/索引/关系形状不应再改；新增字段需 v2 迁移与 `.bak.v1` 备份。

@@ -39,7 +39,7 @@ function fixture(): Fixture {
   const parent = makeTable("t-parent", "parent", [parentKey]);
   const child = makeTable("t-child", "child", [childKey]);
   return {
-    project: { schemaVersion: 0, name: "p", tables: [parent, child], relations: [] },
+    project: { schemaVersion: 1, name: "p", tables: [parent, child], relations: [] },
     parent,
     child,
     parentKey,

@@ -1,6 +1,6 @@
 import Ajv from "ajv";
 
-import schema from "../../fixtures/schema/v0.json";
+import schema from "../../fixtures/schema/v1.json";
 import { migrateProject, ProjectParseError } from "./migrate";
 import type { Project } from "./types";
 

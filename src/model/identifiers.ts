@@ -55,6 +55,40 @@ export function findDuplicateName(
   );
 }
 
+/** FNV-1a 32 位，用于超长标识符的确定性短 hash。 */
+function shortHash(value: string): string {
+  let hash = 0x811c9dc5;
+  for (const char of value) {
+    hash ^= char.codePointAt(0) ?? 0;
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
+/**
+ * 索引/FK 名 ≤64：超长时保留前 55 个字符 + `_` + 8 位 hash，共 64。
+ * 同输入必得同名，避免每次打开文件重新生成出不同名字。
+ */
+export function shortenIdentifier(value: string): string {
+  if (identifierLength(value) <= MAX_IDENTIFIER_LENGTH) {
+    return value;
+  }
+  const chars = Array.from(value);
+  return `${chars.slice(0, MAX_IDENTIFIER_LENGTH - 9).join("")}_${shortHash(value)}`;
+}
+
+/** 生成大小写不敏感唯一的 SQL 名；冲突时追加 `_2`、`_3`… */
+export function makeUniqueSqlName(base: string, taken: Set<string>): string {
+  let candidate = shortenIdentifier(base);
+  let index = 2;
+  while (taken.has(candidate.toLowerCase())) {
+    candidate = shortenIdentifier(`${base}_${index}`);
+    index += 1;
+  }
+  taken.add(candidate.toLowerCase());
+  return candidate;
+}
+
 export function makeUniqueName(base: string, existing: readonly string[]): string {
   const taken = new Set(existing.map((name) => name.toLowerCase()));
   if (!taken.has(base.toLowerCase())) {

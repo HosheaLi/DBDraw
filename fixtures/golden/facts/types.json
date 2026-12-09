@@ -1,0 +1,397 @@
+{
+  "all_types": {
+    "engine": "InnoDB",
+    "collation": "utf8mb4_0900_ai_ci",
+    "comment": "全类型覆盖",
+    "columns": [
+      {
+        "name": "id",
+        "type": "int unsigned",
+        "nullable": "NO",
+        "default": null,
+        "extra": "auto_increment",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "boolean_col",
+        "type": "tinyint",
+        "nullable": "NO",
+        "default": "1",
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "tinyint_col",
+        "type": "tinyint",
+        "nullable": "NO",
+        "default": "0",
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "smallint_col",
+        "type": "smallint unsigned",
+        "nullable": "YES",
+        "default": "10",
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "mediumint_col",
+        "type": "mediumint",
+        "nullable": "YES",
+        "default": null,
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "int_col",
+        "type": "int",
+        "nullable": "YES",
+        "default": null,
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "bigint_col",
+        "type": "bigint unsigned",
+        "nullable": "YES",
+        "default": "0",
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "decimal_col",
+        "type": "decimal(12,2)",
+        "nullable": "NO",
+        "default": "3.14",
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "float_col",
+        "type": "float",
+        "nullable": "YES",
+        "default": "1.5",
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "double_col",
+        "type": "double",
+        "nullable": "YES",
+        "default": null,
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "bit1_col",
+        "type": "bit(1)",
+        "nullable": "YES",
+        "default": "b'1'",
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "bit8_col",
+        "type": "bit(8)",
+        "nullable": "YES",
+        "default": null,
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "char_col",
+        "type": "char(10)",
+        "nullable": "YES",
+        "default": "x",
+        "extra": "",
+        "charset": "utf8mb4",
+        "collation": "utf8mb4_0900_ai_ci",
+        "comment": ""
+      },
+      {
+        "name": "varchar_col",
+        "type": "varchar(255)",
+        "nullable": "NO",
+        "default": "O'Reilly\\path",
+        "extra": "",
+        "charset": "utf8mb4",
+        "collation": "utf8mb4_0900_ai_ci",
+        "comment": ""
+      },
+      {
+        "name": "binary_col",
+        "type": "binary(16)",
+        "nullable": "YES",
+        "default": null,
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "varbinary_col",
+        "type": "varbinary(64)",
+        "nullable": "YES",
+        "default": null,
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "tinytext_col",
+        "type": "tinytext",
+        "nullable": "YES",
+        "default": null,
+        "extra": "",
+        "charset": "utf8mb4",
+        "collation": "utf8mb4_0900_ai_ci",
+        "comment": ""
+      },
+      {
+        "name": "text_col",
+        "type": "text",
+        "nullable": "YES",
+        "default": null,
+        "extra": "",
+        "charset": "utf8mb4",
+        "collation": "utf8mb4_0900_ai_ci",
+        "comment": ""
+      },
+      {
+        "name": "mediumtext_col",
+        "type": "mediumtext",
+        "nullable": "YES",
+        "default": null,
+        "extra": "",
+        "charset": "utf8mb4",
+        "collation": "utf8mb4_0900_ai_ci",
+        "comment": ""
+      },
+      {
+        "name": "longtext_col",
+        "type": "longtext",
+        "nullable": "YES",
+        "default": null,
+        "extra": "",
+        "charset": "utf8mb4",
+        "collation": "utf8mb4_0900_ai_ci",
+        "comment": ""
+      },
+      {
+        "name": "tinyblob_col",
+        "type": "tinyblob",
+        "nullable": "YES",
+        "default": null,
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "blob_col",
+        "type": "blob",
+        "nullable": "YES",
+        "default": null,
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "mediumblob_col",
+        "type": "mediumblob",
+        "nullable": "YES",
+        "default": null,
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "longblob_col",
+        "type": "longblob",
+        "nullable": "YES",
+        "default": null,
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "date_col",
+        "type": "date",
+        "nullable": "YES",
+        "default": "curdate()",
+        "extra": "DEFAULT_GENERATED",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "datetime_col",
+        "type": "datetime(3)",
+        "nullable": "YES",
+        "default": "CURRENT_TIMESTAMP(3)",
+        "extra": "DEFAULT_GENERATED",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "timestamp_col",
+        "type": "timestamp",
+        "nullable": "YES",
+        "default": "CURRENT_TIMESTAMP",
+        "extra": "DEFAULT_GENERATED",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "time_col",
+        "type": "time(2)",
+        "nullable": "YES",
+        "default": null,
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "year_col",
+        "type": "year",
+        "nullable": "YES",
+        "default": "2024",
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "enum_col",
+        "type": "enum('pending','done')",
+        "nullable": "NO",
+        "default": "pending",
+        "extra": "",
+        "charset": "utf8mb4",
+        "collation": "utf8mb4_0900_ai_ci",
+        "comment": ""
+      },
+      {
+        "name": "set_col",
+        "type": "set('a','b')",
+        "nullable": "YES",
+        "default": "a",
+        "extra": "",
+        "charset": "utf8mb4",
+        "collation": "utf8mb4_0900_ai_ci",
+        "comment": ""
+      },
+      {
+        "name": "json_col",
+        "type": "json",
+        "nullable": "YES",
+        "default": null,
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      },
+      {
+        "name": "geometry_col",
+        "type": "geometry",
+        "nullable": "NO",
+        "default": null,
+        "extra": "",
+        "charset": null,
+        "collation": null,
+        "comment": ""
+      }
+    ],
+    "indexes": [
+      {
+        "name": "ft_all_types_text",
+        "unique": false,
+        "type": "FULLTEXT",
+        "columns": [
+          {
+            "name": "text_col",
+            "prefix": null
+          }
+        ]
+      },
+      {
+        "name": "idx_all_types_longtext",
+        "unique": false,
+        "type": "BTREE",
+        "columns": [
+          {
+            "name": "longtext_col",
+            "prefix": 32
+          }
+        ]
+      },
+      {
+        "name": "PRIMARY",
+        "unique": true,
+        "type": "BTREE",
+        "columns": [
+          {
+            "name": "id",
+            "prefix": null
+          }
+        ]
+      },
+      {
+        "name": "sp_all_types_geometry",
+        "unique": false,
+        "type": "SPATIAL",
+        "columns": [
+          {
+            "name": "geometry_col",
+            "prefix": 32
+          }
+        ]
+      },
+      {
+        "name": "uk_all_types_varchar",
+        "unique": true,
+        "type": "BTREE",
+        "columns": [
+          {
+            "name": "varchar_col",
+            "prefix": null
+          }
+        ]
+      }
+    ],
+    "foreignKeys": []
+  }
+}

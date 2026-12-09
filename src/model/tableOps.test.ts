@@ -42,7 +42,7 @@ function baseProject(): { project: Project; table: Table; other: Table } {
     onUpdate: "RESTRICT",
   };
   return {
-    project: { schemaVersion: 0, name: "p", tables: [table, other], relations: [relation] },
+    project: { schemaVersion: 1, name: "p", tables: [table, other], relations: [relation] },
     table,
     other,
   };

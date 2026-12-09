@@ -4,9 +4,12 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { useCanvasUiStore } from "./canvas/uiStore";
 import { isEditableTarget } from "./lib/dom";
 import { backend, backendErrorMessage, isBackendError } from "./lib/backend";
+import { ExportDialog } from "./ddl/ExportDialog";
 import { Workspace } from "./grid/Workspace";
 import { createEmptyProject } from "./model/factory";
 import { serializeProject } from "./model/serialize";
+import { readSchemaVersion } from "./model/migrate";
+import { CURRENT_SCHEMA_VERSION } from "./model/types";
 import { shouldOfferDraft } from "./model/session";
 import { selectDirty, useProjectStore } from "./model/store";
 import { parseProject, ProjectParseError } from "./model/validation";
@@ -30,6 +33,7 @@ export default function App() {
   const [draftPrompt, setDraftPrompt] = useState(false);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [errorDialog, setErrorDialog] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   const exitingRef = useRef(false);
@@ -115,6 +119,10 @@ export default function App() {
         return;
       }
       const startedAt = performance.now();
+      const sourceVersion = readSchemaVersion(opened.content);
+      if (sourceVersion !== null && sourceVersion < CURRENT_SCHEMA_VERSION) {
+        await backend.backupMigration(opened.token, sourceVersion);
+      }
       const parsed = parseProject(opened.content);
       const parseMs = performance.now() - startedAt;
       useProjectStore
@@ -222,6 +230,15 @@ export default function App() {
         return;
       }
       const parsed = parseProject(restored.content);
+      const draftVersion = readSchemaVersion(restored.content);
+      if (
+        restored.token &&
+        draftVersion !== null &&
+        draftVersion < CURRENT_SCHEMA_VERSION
+      ) {
+        // 原文件可能已删除；备份失败不应阻断草稿恢复。
+        await backend.backupMigration(restored.token, draftVersion).catch(() => undefined);
+      }
       const restoredSession =
         restored.token && restored.path
           ? { token: restored.token, path: restored.path, meta: restored.meta }
@@ -373,6 +390,9 @@ export default function App() {
         <button type="button" onClick={() => void persist(false, true)} disabled={busy}>
           另存为…
         </button>
+        <button type="button" onClick={() => setExportOpen(true)} disabled={busy}>
+          导出 SQL…
+        </button>
         <button
           type="button"
           onClick={() => useProjectStore.getState().undo()}
@@ -421,6 +441,13 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {exportOpen ? (
+        <ExportDialog
+          onClose={() => setExportOpen(false)}
+          onExported={(path) => setStatus(`已导出 ${path}`)}
+        />
+      ) : null}
 
       {confirmState && (
         <div className="modal-backdrop" role="presentation">

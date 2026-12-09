@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "name": "中间表",
+  "tables": [
+    {
+      "id": "0000004d-0000-4000-8000-00000000004d",
+      "name": "enrollments",
+      "comment": "",
+      "x": 0,
+      "y": 0,
+      "fields": [
+        {
+          "id": "00000049-0000-4000-8000-000000000049",
+          "name": "id",
+          "type": "INT",
+          "notNull": true,
+          "pk": true,
+          "autoInc": true,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "0000004a-0000-4000-8000-00000000004a",
+          "name": "students_id",
+          "type": "INT",
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "unsigned": true
+        },
+        {
+          "id": "0000004b-0000-4000-8000-00000000004b",
+          "name": "courses_id",
+          "type": "BIGINT",
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": ""
+        }
+      ],
+      "indexes": [
+        {
+          "id": "0000004c-0000-4000-8000-00000000004c",
+          "name": "uk_enrollments_students_courses",
+          "columns": [
+            {
+              "fieldId": "0000004a-0000-4000-8000-00000000004a"
+            },
+            {
+              "fieldId": "0000004b-0000-4000-8000-00000000004b"
+            }
+          ],
+          "unique": true,
+          "type": "BTREE"
+        }
+      ]
+    },
+    {
+      "id": "00000045-0000-4000-8000-000000000045",
+      "name": "students",
+      "comment": "",
+      "x": 0,
+      "y": 0,
+      "fields": [
+        {
+          "id": "00000043-0000-4000-8000-000000000043",
+          "name": "id",
+          "type": "INT",
+          "notNull": true,
+          "pk": true,
+          "autoInc": true,
+          "defaultKind": "string",
+          "comment": "",
+          "unsigned": true
+        },
+        {
+          "id": "00000044-0000-4000-8000-000000000044",
+          "name": "name",
+          "type": "VARCHAR",
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "len": 64
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "id": "00000048-0000-4000-8000-000000000048",
+      "name": "courses",
+      "comment": "",
+      "x": 0,
+      "y": 0,
+      "fields": [
+        {
+          "id": "00000046-0000-4000-8000-000000000046",
+          "name": "id",
+          "type": "BIGINT",
+          "notNull": true,
+          "pk": true,
+          "autoInc": true,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "00000047-0000-4000-8000-000000000047",
+          "name": "title",
+          "type": "VARCHAR",
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "len": 120
+        }
+      ],
+      "indexes": []
+    }
+  ],
+  "relations": [
+    {
+      "id": "0000004e-0000-4000-8000-00000000004e",
+      "childTable": "0000004d-0000-4000-8000-00000000004d",
+      "childField": "0000004a-0000-4000-8000-00000000004a",
+      "parentTable": "00000045-0000-4000-8000-000000000045",
+      "parentField": "00000043-0000-4000-8000-000000000043",
+      "onDelete": "CASCADE",
+      "onUpdate": "CASCADE"
+    },
+    {
+      "id": "0000004f-0000-4000-8000-00000000004f",
+      "childTable": "0000004d-0000-4000-8000-00000000004d",
+      "childField": "0000004b-0000-4000-8000-00000000004b",
+      "parentTable": "00000048-0000-4000-8000-000000000048",
+      "parentField": "00000046-0000-4000-8000-000000000046",
+      "onDelete": "CASCADE",
+      "onUpdate": "CASCADE"
+    }
+  ]
+}

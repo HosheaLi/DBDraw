@@ -14,7 +14,7 @@ function seed(field: Field, index: Index): string {
     indexes: [index],
   };
   useProjectStore.getState().replaceProject({
-    schemaVersion: 0,
+    schemaVersion: 1,
     name: "测试项目",
     tables: [table],
     relations: [],
@@ -67,7 +67,7 @@ describe("索引编辑器", () => {
       indexes: [],
     };
     useProjectStore.getState().replaceProject({
-      schemaVersion: 0,
+      schemaVersion: 1,
       name: "测试项目",
       tables: [table],
       relations: [],

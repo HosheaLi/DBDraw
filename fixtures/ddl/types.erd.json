@@ -1,0 +1,428 @@
+{
+  "schemaVersion": 1,
+  "name": "全类型",
+  "tables": [
+    {
+      "id": "00000026-0000-4000-8000-000000000026",
+      "name": "all_types",
+      "comment": "全类型覆盖",
+      "x": 0,
+      "y": 0,
+      "fields": [
+        {
+          "id": "00000005-0000-4000-8000-000000000005",
+          "name": "id",
+          "type": "INT",
+          "notNull": true,
+          "pk": true,
+          "autoInc": true,
+          "defaultKind": "string",
+          "comment": "",
+          "unsigned": true
+        },
+        {
+          "id": "00000006-0000-4000-8000-000000000006",
+          "name": "boolean_col",
+          "type": "BOOLEAN",
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "number",
+          "comment": "",
+          "default": 1
+        },
+        {
+          "id": "00000007-0000-4000-8000-000000000007",
+          "name": "tinyint_col",
+          "type": "TINYINT",
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "number",
+          "comment": "",
+          "default": 0
+        },
+        {
+          "id": "00000008-0000-4000-8000-000000000008",
+          "name": "smallint_col",
+          "type": "SMALLINT",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "number",
+          "comment": "",
+          "unsigned": true,
+          "default": 10
+        },
+        {
+          "id": "00000009-0000-4000-8000-000000000009",
+          "name": "mediumint_col",
+          "type": "MEDIUMINT",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "0000000a-0000-4000-8000-00000000000a",
+          "name": "int_col",
+          "type": "INT",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "0000000b-0000-4000-8000-00000000000b",
+          "name": "bigint_col",
+          "type": "BIGINT",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "number",
+          "comment": "",
+          "unsigned": true,
+          "default": 0
+        },
+        {
+          "id": "0000000c-0000-4000-8000-00000000000c",
+          "name": "decimal_col",
+          "type": "DECIMAL",
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "number",
+          "comment": "",
+          "len": 12,
+          "scale": 2,
+          "default": 3.14
+        },
+        {
+          "id": "0000000d-0000-4000-8000-00000000000d",
+          "name": "float_col",
+          "type": "FLOAT",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "number",
+          "comment": "",
+          "default": 1.5
+        },
+        {
+          "id": "0000000e-0000-4000-8000-00000000000e",
+          "name": "double_col",
+          "type": "DOUBLE",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "0000000f-0000-4000-8000-00000000000f",
+          "name": "bit1_col",
+          "type": "BIT",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "expression",
+          "comment": "",
+          "default": "b'1'"
+        },
+        {
+          "id": "00000010-0000-4000-8000-000000000010",
+          "name": "bit8_col",
+          "type": "BIT",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "len": 8
+        },
+        {
+          "id": "00000011-0000-4000-8000-000000000011",
+          "name": "char_col",
+          "type": "CHAR",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "len": 10,
+          "default": "x"
+        },
+        {
+          "id": "00000001-0000-4000-8000-000000000001",
+          "name": "varchar_col",
+          "type": "VARCHAR",
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "len": 255,
+          "default": "O'Reilly\\path"
+        },
+        {
+          "id": "00000012-0000-4000-8000-000000000012",
+          "name": "binary_col",
+          "type": "BINARY",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "len": 16
+        },
+        {
+          "id": "00000013-0000-4000-8000-000000000013",
+          "name": "varbinary_col",
+          "type": "VARBINARY",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "len": 64
+        },
+        {
+          "id": "00000014-0000-4000-8000-000000000014",
+          "name": "tinytext_col",
+          "type": "TINYTEXT",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "00000003-0000-4000-8000-000000000003",
+          "name": "text_col",
+          "type": "TEXT",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "00000015-0000-4000-8000-000000000015",
+          "name": "mediumtext_col",
+          "type": "MEDIUMTEXT",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "00000002-0000-4000-8000-000000000002",
+          "name": "longtext_col",
+          "type": "LONGTEXT",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "00000016-0000-4000-8000-000000000016",
+          "name": "tinyblob_col",
+          "type": "TINYBLOB",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "00000017-0000-4000-8000-000000000017",
+          "name": "blob_col",
+          "type": "BLOB",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "00000018-0000-4000-8000-000000000018",
+          "name": "mediumblob_col",
+          "type": "MEDIUMBLOB",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "00000019-0000-4000-8000-000000000019",
+          "name": "longblob_col",
+          "type": "LONGBLOB",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "0000001a-0000-4000-8000-00000000001a",
+          "name": "date_col",
+          "type": "DATE",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "expression",
+          "comment": "",
+          "default": "CURRENT_DATE"
+        },
+        {
+          "id": "0000001b-0000-4000-8000-00000000001b",
+          "name": "datetime_col",
+          "type": "DATETIME",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "expression",
+          "comment": "",
+          "len": 3,
+          "default": "CURRENT_TIMESTAMP(3)"
+        },
+        {
+          "id": "0000001c-0000-4000-8000-00000000001c",
+          "name": "timestamp_col",
+          "type": "TIMESTAMP",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "expression",
+          "comment": "",
+          "default": "CURRENT_TIMESTAMP"
+        },
+        {
+          "id": "0000001d-0000-4000-8000-00000000001d",
+          "name": "time_col",
+          "type": "TIME",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "len": 2
+        },
+        {
+          "id": "0000001e-0000-4000-8000-00000000001e",
+          "name": "year_col",
+          "type": "YEAR",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "number",
+          "comment": "",
+          "default": 2024
+        },
+        {
+          "id": "0000001f-0000-4000-8000-00000000001f",
+          "name": "enum_col",
+          "type": "ENUM",
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "enumValues": [
+            "pending",
+            "done"
+          ],
+          "default": "pending"
+        },
+        {
+          "id": "00000020-0000-4000-8000-000000000020",
+          "name": "set_col",
+          "type": "SET",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "enumValues": [
+            "a",
+            "b"
+          ],
+          "default": "a"
+        },
+        {
+          "id": "00000021-0000-4000-8000-000000000021",
+          "name": "json_col",
+          "type": "JSON",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "00000004-0000-4000-8000-000000000004",
+          "name": "geometry_col",
+          "type": "GEOMETRY",
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": ""
+        }
+      ],
+      "indexes": [
+        {
+          "id": "00000022-0000-4000-8000-000000000022",
+          "name": "uk_all_types_varchar",
+          "columns": [
+            {
+              "fieldId": "00000001-0000-4000-8000-000000000001"
+            }
+          ],
+          "unique": true,
+          "type": "BTREE"
+        },
+        {
+          "id": "00000023-0000-4000-8000-000000000023",
+          "name": "ft_all_types_text",
+          "columns": [
+            {
+              "fieldId": "00000003-0000-4000-8000-000000000003"
+            }
+          ],
+          "unique": false,
+          "type": "FULLTEXT"
+        },
+        {
+          "id": "00000024-0000-4000-8000-000000000024",
+          "name": "sp_all_types_geometry",
+          "columns": [
+            {
+              "fieldId": "00000004-0000-4000-8000-000000000004"
+            }
+          ],
+          "unique": false,
+          "type": "SPATIAL"
+        },
+        {
+          "id": "00000025-0000-4000-8000-000000000025",
+          "name": "idx_all_types_longtext",
+          "columns": [
+            {
+              "fieldId": "00000002-0000-4000-8000-000000000002",
+              "prefixLength": 32
+            }
+          ],
+          "unique": false,
+          "type": "BTREE"
+        }
+      ]
+    }
+  ],
+  "relations": []
+}

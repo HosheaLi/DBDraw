@@ -1,8 +1,7 @@
 import { createField, newId } from "./factory";
 import {
   findDuplicateName,
-  identifierLength,
-  MAX_IDENTIFIER_LENGTH,
+  shortenIdentifier,
   validateIdentifier,
 } from "./identifiers";
 import { foreignKeyField, primaryKeyFields } from "./relations";
@@ -12,6 +11,8 @@ import type { Field, Index, Project, Relation, Table } from "./types";
  * 一键中间表（PLAN §4）：两张单主键表 → 关联表（id + 两侧外键 + 唯一索引），
  * 两条外键均 ON DELETE/UPDATE CASCADE。命名与校验都放在这里，UI 只负责展示。
  */
+
+export { shortenIdentifier } from "./identifiers";
 
 export const MIDDLE_TABLE_ID_COLUMN = "id";
 
@@ -37,28 +38,6 @@ export interface AddMiddleTableResult {
   project: Project;
   table: Table | null;
   error: string | null;
-}
-
-/** FNV-1a 32 位，用于超长标识符的确定性短 hash。 */
-function shortHash(value: string): string {
-  let hash = 0x811c9dc5;
-  for (const char of value) {
-    hash ^= char.codePointAt(0) ?? 0;
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(16).padStart(8, "0");
-}
-
-/**
- * 索引/FK 名 ≤64：超长时保留前 55 个字符 + `_` + 8 位 hash，共 64。
- * 同输入必得同名，避免每次打开文件重新生成出不同名字。
- */
-export function shortenIdentifier(value: string): string {
-  if (identifierLength(value) <= MAX_IDENTIFIER_LENGTH) {
-    return value;
-  }
-  const chars = Array.from(value);
-  return `${chars.slice(0, MAX_IDENTIFIER_LENGTH - 9).join("")}_${shortHash(value)}`;
 }
 
 /** 默认命名：表 `<左>_<右>`，列 `<表>_id`；点击顺序决定左右。 */

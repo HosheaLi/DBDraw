@@ -1,0 +1,311 @@
+{
+  "schemaVersion": 1,
+  "name": "关系与级联",
+  "tables": [
+    {
+      "id": "00000031-0000-4000-8000-000000000031",
+      "name": "orders",
+      "comment": "订单",
+      "x": 0,
+      "y": 0,
+      "fields": [
+        {
+          "id": "0000002c-0000-4000-8000-00000000002c",
+          "name": "id",
+          "type": "BIGINT",
+          "notNull": true,
+          "pk": true,
+          "autoInc": true,
+          "defaultKind": "string",
+          "comment": "",
+          "unsigned": true
+        },
+        {
+          "id": "0000002d-0000-4000-8000-00000000002d",
+          "name": "user_id",
+          "type": "INT",
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "unsigned": true
+        },
+        {
+          "id": "0000002e-0000-4000-8000-00000000002e",
+          "name": "status",
+          "type": "ENUM",
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "enumValues": [
+            "new",
+            "paid"
+          ],
+          "default": "new"
+        },
+        {
+          "id": "0000002f-0000-4000-8000-00000000002f",
+          "name": "total",
+          "type": "DECIMAL",
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "number",
+          "comment": "",
+          "len": 10,
+          "scale": 2,
+          "default": 0
+        }
+      ],
+      "indexes": [
+        {
+          "id": "00000030-0000-4000-8000-000000000030",
+          "name": "idx_orders_status",
+          "columns": [
+            {
+              "fieldId": "0000002e-0000-4000-8000-00000000002e"
+            }
+          ],
+          "unique": false,
+          "type": "BTREE"
+        }
+      ]
+    },
+    {
+      "id": "00000036-0000-4000-8000-000000000036",
+      "name": "order_items",
+      "comment": "",
+      "x": 0,
+      "y": 0,
+      "fields": [
+        {
+          "id": "00000032-0000-4000-8000-000000000032",
+          "name": "id",
+          "type": "INT",
+          "notNull": true,
+          "pk": true,
+          "autoInc": true,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "00000033-0000-4000-8000-000000000033",
+          "name": "order_id",
+          "type": "BIGINT",
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "unsigned": true
+        },
+        {
+          "id": "00000034-0000-4000-8000-000000000034",
+          "name": "sku",
+          "type": "VARCHAR",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "len": 64
+        },
+        {
+          "id": "00000035-0000-4000-8000-000000000035",
+          "name": "qty",
+          "type": "INT",
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "number",
+          "comment": "",
+          "default": 1
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "id": "0000003b-0000-4000-8000-00000000003b",
+      "name": "categories",
+      "comment": "",
+      "x": 0,
+      "y": 0,
+      "fields": [
+        {
+          "id": "00000037-0000-4000-8000-000000000037",
+          "name": "id",
+          "type": "INT",
+          "notNull": true,
+          "pk": true,
+          "autoInc": true,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "00000038-0000-4000-8000-000000000038",
+          "name": "parent_id",
+          "type": "INT",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "00000039-0000-4000-8000-000000000039",
+          "name": "name",
+          "type": "VARCHAR",
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "len": 64
+        }
+      ],
+      "indexes": [
+        {
+          "id": "0000003a-0000-4000-8000-00000000003a",
+          "name": "idx_categories_parent",
+          "columns": [
+            {
+              "fieldId": "00000038-0000-4000-8000-000000000038"
+            }
+          ],
+          "unique": false,
+          "type": "BTREE"
+        }
+      ]
+    },
+    {
+      "id": "0000003f-0000-4000-8000-00000000003f",
+      "name": "tags",
+      "comment": "",
+      "x": 0,
+      "y": 0,
+      "fields": [
+        {
+          "id": "0000003c-0000-4000-8000-00000000003c",
+          "name": "id",
+          "type": "INT",
+          "notNull": true,
+          "pk": true,
+          "autoInc": true,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "0000003d-0000-4000-8000-00000000003d",
+          "name": "name",
+          "type": "VARCHAR",
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "len": 64
+        }
+      ],
+      "indexes": [
+        {
+          "id": "0000003e-0000-4000-8000-00000000003e",
+          "name": "uk_tags_name",
+          "columns": [
+            {
+              "fieldId": "0000003d-0000-4000-8000-00000000003d"
+            }
+          ],
+          "unique": true,
+          "type": "BTREE"
+        }
+      ]
+    },
+    {
+      "id": "0000002b-0000-4000-8000-00000000002b",
+      "name": "users",
+      "comment": "",
+      "x": 0,
+      "y": 0,
+      "fields": [
+        {
+          "id": "00000027-0000-4000-8000-000000000027",
+          "name": "id",
+          "type": "INT",
+          "notNull": true,
+          "pk": true,
+          "autoInc": true,
+          "defaultKind": "string",
+          "comment": "",
+          "unsigned": true
+        },
+        {
+          "id": "00000029-0000-4000-8000-000000000029",
+          "name": "name",
+          "type": "VARCHAR",
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "len": 64
+        },
+        {
+          "id": "00000028-0000-4000-8000-000000000028",
+          "name": "email",
+          "type": "VARCHAR",
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "len": 128
+        }
+      ],
+      "indexes": [
+        {
+          "id": "0000002a-0000-4000-8000-00000000002a",
+          "name": "uk_users_email",
+          "columns": [
+            {
+              "fieldId": "00000028-0000-4000-8000-000000000028"
+            }
+          ],
+          "unique": true,
+          "type": "BTREE"
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "id": "00000040-0000-4000-8000-000000000040",
+      "childTable": "00000031-0000-4000-8000-000000000031",
+      "childField": "0000002d-0000-4000-8000-00000000002d",
+      "parentTable": "0000002b-0000-4000-8000-00000000002b",
+      "parentField": "00000027-0000-4000-8000-000000000027",
+      "onDelete": "RESTRICT",
+      "onUpdate": "RESTRICT"
+    },
+    {
+      "id": "00000041-0000-4000-8000-000000000041",
+      "childTable": "00000036-0000-4000-8000-000000000036",
+      "childField": "00000033-0000-4000-8000-000000000033",
+      "parentTable": "00000031-0000-4000-8000-000000000031",
+      "parentField": "0000002c-0000-4000-8000-00000000002c",
+      "onDelete": "CASCADE",
+      "onUpdate": "CASCADE"
+    },
+    {
+      "id": "00000042-0000-4000-8000-000000000042",
+      "childTable": "0000003b-0000-4000-8000-00000000003b",
+      "childField": "00000038-0000-4000-8000-000000000038",
+      "parentTable": "0000003b-0000-4000-8000-00000000003b",
+      "parentField": "00000037-0000-4000-8000-000000000037",
+      "onDelete": "SET NULL",
+      "onUpdate": "CASCADE"
+    }
+  ]
+}

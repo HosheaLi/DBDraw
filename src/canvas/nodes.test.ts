@@ -33,7 +33,7 @@ function fixture(): { project: Project; parent: Table; child: Table } {
     onUpdate: "RESTRICT",
   };
   return {
-    project: { schemaVersion: 0, name: "p", tables: [parent, child], relations: [relation] },
+    project: { schemaVersion: 1, name: "p", tables: [parent, child], relations: [relation] },
     parent,
     child,
   };

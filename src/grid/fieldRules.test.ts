@@ -168,7 +168,7 @@ describe("表名校验", () => {
   it("大小写不敏感查重且改名忽略自身", () => {
     const table = { ...createTable({ name: "User" }) };
     const project = {
-      schemaVersion: 0 as const,
+      schemaVersion: 1 as const,
       name: "p",
       tables: [table, { ...createTable({ name: "user" }) }],
       relations: [],

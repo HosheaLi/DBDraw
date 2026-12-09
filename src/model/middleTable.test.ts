@@ -35,7 +35,7 @@ function fixture(): { project: Project; left: Table; right: Table } {
   ]);
   return {
     project: {
-      schemaVersion: 0,
+      schemaVersion: 1,
       name: "p",
       tables: [left, right],
       relations: [],
@@ -100,7 +100,7 @@ describe("一键中间表：默认命名", () => {
       makeField("f-long-right", "id", { pk: true }),
     ]);
     const project: Project = {
-      schemaVersion: 0,
+      schemaVersion: 1,
       name: "p",
       tables: [left, right],
       relations: [],
@@ -207,7 +207,7 @@ describe("一键中间表：模型产物", () => {
     const right = createTable({ name: "orders" });
     right.fields = [createField({ name: "id", pk: true, notNull: true, type: "BIGINT" })];
     const project: Project = {
-      schemaVersion: 0,
+      schemaVersion: 1,
       name: "p",
       tables: [left, right],
       relations: [],

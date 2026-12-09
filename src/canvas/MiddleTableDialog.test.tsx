@@ -34,7 +34,7 @@ function seed(): Project {
     ],
   };
   const project: Project = {
-    schemaVersion: 0,
+    schemaVersion: 1,
     name: "测试项目",
     tables: [left, right],
     relations: [],

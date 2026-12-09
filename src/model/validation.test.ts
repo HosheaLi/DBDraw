@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import fixture from "../../fixtures/3tables.erd.json";
+import v0Fixture from "../../fixtures/migrate/v0.erd.json";
 import { createEmptyProject } from "./factory";
 import { serializeProject } from "./serialize";
+import { readSchemaVersion } from "./migrate";
 import { parseProject, validateProject } from "./validation";
 
 function fixtureText(): string {
@@ -30,9 +32,22 @@ describe("项目序列化与校验", () => {
     );
   });
 
+  it("readSchemaVersion 读取原始版本，损坏输入返回 null", () => {
+    expect(readSchemaVersion(JSON.stringify(v0Fixture))).toBe(0);
+    expect(readSchemaVersion(JSON.stringify(fixture))).toBe(1);
+    expect(readSchemaVersion("{not json")).toBeNull();
+  });
+
+  it("v0 fixture 迁移到 v1 后可解析", () => {
+    const migrated = parseProject(JSON.stringify(v0Fixture));
+    expect(migrated.schemaVersion).toBe(1);
+    expect(migrated.tables).toHaveLength(3);
+    expect(migrated.relations).toHaveLength(2);
+  });
+
   it("未知高版本被拒绝", () => {
     const raw = JSON.parse(fixtureText()) as Record<string, unknown>;
-    raw.schemaVersion = 1;
+    raw.schemaVersion = 2;
 
     expect(() => parseProject(JSON.stringify(raw))).toThrowError(
       expect.objectContaining({ code: "unsupported_version" }),

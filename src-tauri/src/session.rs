@@ -156,13 +156,24 @@ fn backup_path(path: &Path) -> PathBuf {
     PathBuf::from(name)
 }
 
-/// 同目录临时文件 + fsync + 原子 rename；旧文件先备份为 `.bak`。
-/// 内容必须是可解析 JSON，解析失败不触碰原文件。
-pub fn atomic_write(path: &Path, content: &str) -> Result<(), CommandError> {
-    if serde_json::from_str::<serde_json::Value>(content).is_err() {
-        return Err(CommandError::new("invalid_json", "项目内容不是合法 JSON"));
+/// 迁移前备份：`<file>.bak.v<oldVersion>`；已存在时不覆盖。
+fn backup_before_migration(path: &Path, version: u32) -> Result<PathBuf, CommandError> {
+    let mut name = path.as_os_str().to_os_string();
+    name.push(format!(".bak.v{}", version));
+    let backup = PathBuf::from(name);
+    if backup.exists() {
+        return Ok(backup);
     }
+    fs::copy(path, &backup).map_err(|error| command_from_io("无法创建迁移备份", error))?;
+    if let Ok(file) = File::open(&backup) {
+        let _ = file.sync_all();
+    }
+    Ok(backup)
+}
 
+/// 同目录临时文件 + fsync + 原子 rename；旧文件先备份为 `.bak`。
+/// 只负责字节写入，不校验内容格式。
+fn write_atomically(path: &Path, content: &str) -> Result<(), CommandError> {
     let directory = path
         .parent()
         .ok_or_else(|| CommandError::new("io", "目标路径缺少父目录"))?;
@@ -211,12 +222,20 @@ pub fn atomic_write(path: &Path, content: &str) -> Result<(), CommandError> {
         let _ = directory_file.sync_all();
     }
 
+    Ok(())
+}
+
+/// 项目/配置写入：先校验 JSON，写后回读再校验，失败不替换原文件。
+pub fn atomic_write(path: &Path, content: &str) -> Result<(), CommandError> {
+    if serde_json::from_str::<serde_json::Value>(content).is_err() {
+        return Err(CommandError::new("invalid_json", "项目内容不是合法 JSON"));
+    }
+    write_atomically(path, content)?;
     let written = fs::read_to_string(path)
         .map_err(|error| command_from_io("无法回读目标文件", error))?;
     if serde_json::from_str::<serde_json::Value>(&written).is_err() {
         return Err(CommandError::new("invalid_json", "写后校验失败：文件不是合法 JSON"));
     }
-
     Ok(())
 }
 
@@ -230,6 +249,16 @@ fn ensure_erd_extension(path: PathBuf) -> PathBuf {
     }
     let mut raw = path.into_os_string();
     raw.push(".erd.json");
+    PathBuf::from(raw)
+}
+
+fn ensure_sql_extension(path: PathBuf) -> PathBuf {
+    let name = path.file_name().and_then(|name| name.to_str()).unwrap_or("");
+    if name.ends_with(".sql") {
+        return path;
+    }
+    let mut raw = path.into_os_string();
+    raw.push(".sql");
     PathBuf::from(raw)
 }
 
@@ -369,6 +398,40 @@ pub async fn save_project_as(
 }
 
 #[tauri::command]
+pub async fn export_sql(
+    app: AppHandle,
+    content: String,
+    suggested_name: Option<String>,
+) -> Result<String, CommandError> {
+    if content.trim().is_empty() {
+        return Err(CommandError::new("empty", "SQL 内容为空"));
+    }
+    let picked = app
+        .dialog()
+        .file()
+        .set_file_name(suggested_name.unwrap_or_else(|| "export.sql".to_string()))
+        .add_filter("SQL 脚本", &["sql"])
+        .blocking_save_file();
+
+    let Some(file_path) = picked else {
+        return Err(CommandError::new("cancelled", "已取消导出"));
+    };
+    let path = ensure_sql_extension(
+        file_path
+            .into_path()
+            .map_err(|error| CommandError::io("无法解析所选路径", error))?,
+    );
+
+    write_atomically(&path, &content)?;
+    let written =
+        fs::read_to_string(&path).map_err(|error| command_from_io("无法回读导出文件", error))?;
+    if written != content {
+        return Err(CommandError::new("io", "写后校验失败：导出内容不一致"));
+    }
+    Ok(path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
 pub fn save_project(
     app: AppHandle,
     state: State<'_, SessionState>,
@@ -423,6 +486,17 @@ pub fn reload_project(
         .map_err(|error| command_from_io("无法读取文件", error))?;
     let meta = read_meta(&path).map_err(|error| command_from_io("无法读取文件信息", error))?;
     Ok(ReloadedProject { content, meta })
+}
+
+#[tauri::command]
+pub fn backup_migration(
+    state: State<'_, SessionState>,
+    token: String,
+    version: u32,
+) -> Result<String, CommandError> {
+    let path = token_path(&state, &token)?;
+    let backup = backup_before_migration(&path, version)?;
+    Ok(backup.to_string_lossy().to_string())
 }
 
 #[tauri::command]
@@ -607,6 +681,38 @@ mod tests {
 
         let original = fs::read_to_string(&path).expect("read original");
         assert!(serde_json::from_str::<serde_json::Value>(&original).is_ok());
+    }
+
+    #[test]
+    fn export_text_writes_non_json_without_temp_files() {
+        let directory = tempdir().expect("tempdir");
+        let path = directory.path().join("schema.sql");
+
+        write_atomically(&path, "CREATE TABLE `t` (`id` INT);\n").expect("write sql");
+
+        assert_eq!(
+            fs::read_to_string(&path).expect("read sql"),
+            "CREATE TABLE `t` (`id` INT);\n"
+        );
+        assert!(temp_entries(directory.path())
+            .iter()
+            .all(|name| !name.contains(".tmp-")));
+    }
+
+    #[test]
+    fn migration_backup_keeps_old_version_and_does_not_overwrite() {
+        let directory = tempdir().expect("tempdir");
+        let path = directory.path().join("old.erd.json");
+        write_file(&path, "{\"schemaVersion\":0}");
+
+        let backup = backup_before_migration(&path, 0).expect("backup");
+        assert!(backup.to_string_lossy().ends_with(".bak.v0"));
+        assert_eq!(fs::read_to_string(&backup).expect("read backup"), "{\"schemaVersion\":0}");
+
+        write_file(&path, "{\"schemaVersion\":0,\"changed\":true}");
+        let again = backup_before_migration(&path, 0).expect("backup again");
+        assert_eq!(again, backup);
+        assert_eq!(fs::read_to_string(&backup).expect("read backup"), "{\"schemaVersion\":0}");
     }
 
     #[test]

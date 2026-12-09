@@ -12,9 +12,15 @@ export default tseslint.config(
       ecmaVersion: 2024,
       globals: { ...globals.browser },
     },
+    rules: {
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
+      ],
+    },
   },
   {
-    files: ["eslint.config.js", "vitest.config.ts"],
+    files: ["eslint.config.js", "vitest.config.ts", "scripts/**/*.{js,mjs,ts}"],
     languageOptions: {
       globals: { ...globals.node },
     },
