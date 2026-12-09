@@ -27,3 +27,24 @@
 - “到首帧”包含 React 提交与 React Flow 首次测量，不包含 WebView 首帧合成与系统文件选择耗时。
 - 3 表项目里曾观察到 61 FPS 与 100 表相同，说明当前规模下瓶颈不在节点数量；Step 7 加 dagre 布局后需重测。
 - 100 表首次打开首帧 100 ms；同会话内 3 表项目重开为 0–2 ms 解析 / 23–47 ms 首帧，反映项目规模与 JIT 状态差异，均按实测记录。
+
+## Step 7（2026-12-09）
+
+### 100 表 dagre 布局
+
+- 测法：`pnpm test` → `src/layout/layout.test.ts`；对 `fixtures/100tables.erd.json` 调 `layoutProject` 5 次取 p50/p95，计时只含 dagre 布局与坐标计算，不含 React 渲染。
+- 环境：Node 26.13.0 / arm64；jsdom 测试环境，不是 WKWebView 渲染耗时。
+
+| 指标 | 数值 | 说明 |
+|---|---|---|
+| 布局耗时 p50 | **16.1 ms**（多次运行 9–16 ms） | 样本量 5；同一测试多次运行波动明显 |
+| 布局耗时 p95 | **24.1 ms**（多次运行 13–24 ms） | 5 次取最大；远低于 500 ms 目标 |
+| 浏览器内同 fixture | p50 **9.3 ms** / p95 **18 ms** | Chrome + Vite dev，`layoutProject` 直接调用；作为 WKWebView 的旁证 |
+| 中心连线近似交叉数 | **270** | `countEdgeCrossings` 用节点中心直线近似，只作趋势基线，不承诺零交叉 |
+
+### 布局规则
+
+- 父表在子表上方（`rankdir=TB`，边为父→子）；自引用不参与分层。
+- 节点尺寸由字段数与折叠状态计算：宽 240px，表头 31px，字段行 20px，折叠/空表摘要 26px。
+- 孤立表（无任何关系）在连通分量下方按 `ceil(sqrt(n))` 列网格排列，行高取该行最高节点。
+- 全量重排只改 `x/y`，一次 `updateProject` = 一条 undo；布局后自动适配窗口。

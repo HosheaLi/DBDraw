@@ -1,10 +1,10 @@
 # STATE — DBDraw
 
-更新时间：2026-12-09 09:46
+更新时间：2026-12-09 09:48
 
 ## 进度
 
-- 当前：**Step 6 完成**（2026-12-09 09:46）。下一步 Step 7（自动布局）。
+- 当前：**Step 7 完成**（2026-12-09 09:48）。下一步 Step 8（打包与发布）。
 - Step 0 证据与本机实测数值：
   - 工具链：`rustc 1.100.1 (20ddd0171 2026-11-25)`、`cargo 1.100.1 (3acc79c0c 2026-11-05)`；Node v26.13.0、pnpm 10.33.0。
   - `pnpm test`：1 个测试文件 / 1 个测试通过。
@@ -68,6 +68,11 @@
   - `pnpm lint` exit 0；`pnpm build` exit 0；`cargo test` 12 passed（新增 Java 导出：包路径校验、冲突返回、覆盖、只读目录、partial failure 回滚/无残留）。
   - 导出 UI（Vite + Playwright/Chrome）：plain/JPA/MyBatis-Plus 切换、Lombok 仅 plain 可用、非法包名禁用并显示“包名段「2fa」不是合法 Java 标识符”；截图 `/tmp/dbdraw-step6-java-plain.png`、`/tmp/dbdraw-step6-java-jpa-error.png`（临时）。
   - 编译验证依赖：JPA 缺 jar 时由 `scripts/verify-java` 从 Maven Central 下载到 `/tmp`，不入库；离线环境需预置 `DBDRAW_JPA_JAR`。
+- Step 7 证据与本机实测（2026-12-09 09:48）：
+  - `pnpm test`：31 个测试文件 / 187 个测试通过。新增 `src/layout/layout.test.ts`：100 表零重叠、父表在子表上方、孤立表底部网格、节点尺寸随字段/折叠变化、`applyLayout` 只改坐标。
+  - 100 表 dagre：测试 p50 **16.1 ms** / p95 **24.1 ms**（多次运行 9–24 ms），中心连线近似交叉数 **270**；浏览器内 p50 9.3 ms / p95 18 ms。已写入 `docs/perf.md`，单测不硬断言 <500ms。
+  - UI（Vite + Playwright/Chrome）：4 表（3 连通 + 1 孤立）点「自动布局」后坐标重排、孤立表在底部；`Cmd+Z` 一次回到原坐标（history 1 条）。截图 `/tmp/dbdraw-step7-layout.png`（临时）。
+  - `pnpm lint` exit 0；`pnpm build` exit 0。
 
 ## 决策
 
@@ -132,6 +137,9 @@
 | 2026-12-09 | Java 导出两步：选目录得 token → 查冲突 → 确认后写；暂存目录 + 逐文件原子 rename，失败按 `.dbdraw-java-backup-*` 回滚 | 满足覆盖确认与“部分失败无残留”，同时不删除用户目录中的其他文件 |
 | 2026-12-09 | JPA `columnDefinition` 复用 `renderColumnType`（大写 ENUM/SET）；Javadoc 先截断 1000 字符再转义 | 与 DDL 类型单一来源；避免截断把 `&amp;` 实体切半 |
 | 2026-12-09 | Java 导出包路径由前端按 `.` 拆段、Rust 再校验每段标识符并检查仍在前缀内 | 双层校验，防路径穿越 |
+| 2026-12-09 | 自动布局父表在上、子表在下（边父→子）；孤立表在底部 `ceil(sqrt(n))` 列网格；顶部/左侧留 60/80px | 符合 ERD 阅读习惯，首排不被画布工具栏遮挡 |
+| 2026-12-09 | 节点尺寸按模型字段数/折叠状态估算（240×表头31+行20，摘要26），不读 DOM | 布局纯函数可测、无首帧测量抖动；尺寸略大时由 dagre 间距吸收 |
+| 2026-12-09 | 交叉数用节点中心直线近似，仅记基线 | 实际渲染为曲线，精确交叉数成本高且计划不要求零交叉 |
 
 ## 阻塞
 
@@ -165,3 +173,6 @@
 - 非 ASCII 表名/列名会被折叠成 `Table`/`field`，多张中文表得到 `Table`、`Table_2`…；可编译但可读性差。
 - `scripts/verify-java` 的 JPA 依赖首次需联网下载到 `/tmp`；离线环境要设置 `DBDRAW_JPA_JAR`。
 - Java 导出是逐文件回滚，不是整目录原子替换；跨文件系统/进程崩溃仍可能留下已成功写入的部分文件（有暂存与备份清理）。
+- 自动布局是全量重排，会覆盖用户手动拖出来的坐标；目前没有“保留手动坐标”选项（计划未要求）。
+- dagre 布局耗时在测试环境多次运行波动 9–24 ms，受机器负载影响；仅记录数值，未做统计显著性。
+- 节点尺寸为 CSS 估算值；若后续调整表头/行高，需同步 `tableNodeSize`，否则极端长表可能重叠。

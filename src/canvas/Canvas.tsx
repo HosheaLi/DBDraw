@@ -18,6 +18,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
+import { applyLayout, layoutProject } from "../layout/layout";
 import { isEditableTarget } from "../lib/dom";
 import {
   defaultMiddleTableInput,
@@ -322,6 +323,21 @@ function CanvasInner() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [middlePick, setNotice]);
 
+  const autoLayout = useCallback(() => {
+    const store = useProjectStore.getState();
+    if (store.project.tables.length === 0) {
+      setNotice("没有表可布局");
+      return;
+    }
+    store.updateProject((current) =>
+      applyLayout(current, layoutProject(current, useCanvasUiStore.getState().collapsed)),
+    );
+    setNotice(null);
+    window.setTimeout(() => {
+      void fitView({ padding: 0.2, duration: 300 });
+    }, 0);
+  }, [fitView, setNotice]);
+
   const startMiddleTable = useCallback(() => {
     if (project.tables.length < 2) {
       setNotice("至少需要两张表才能创建中间表");
@@ -375,6 +391,9 @@ function CanvasInner() {
         <Panel position="top-left" className="canvas-toolbar">
           <button type="button" onClick={createTable}>
             + 新建表
+          </button>
+          <button type="button" onClick={autoLayout}>
+            自动布局
           </button>
           <button
             type="button"
