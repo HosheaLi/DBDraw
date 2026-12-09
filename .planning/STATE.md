@@ -1,10 +1,10 @@
 # STATE — DBDraw
 
-更新时间：2026-12-09 00:20
+更新时间：2026-12-09 09:22
 
 ## 进度
 
-- 当前：**Step 3 完成**（2026-12-09 00:20，待用户复测）。下一步 Step 4（一键中间表）。
+- 当前：**Step 4 完成**（2026-12-09 09:22）。下一步 Step 5（MySQL 9 DDL），受 MySQL 凭据阻塞，见「阻塞」。
 - Step 0 证据与本机实测数值：
   - 工具链：`rustc 1.100.1 (20ddd0171 2026-11-25)`、`cargo 1.100.1 (3acc79c0c 2026-11-05)`；Node v26.13.0、pnpm 10.33.0。
   - `pnpm test`：1 个测试文件 / 1 个测试通过。
@@ -49,6 +49,11 @@
     - 折叠 orders 为标题条（显示「2 字段」），不产生 undo；`适配窗口`、Controls 正常；`Cmd+F` 输入 `order` 过滤出 orders/order_items，Enter 定位并选中 orders；关系卡「定位」把视口居中到另一侧表。
     - 打开 `fixtures/100tables.erd.json`：dev 状态栏 `解析 2ms · 到首帧 100ms`；拖动节点 dev 徽标 `61 FPS`。详见 `docs/perf.md`。
   - 手动未覆盖：复合主键父表的拖拽提示（有单测；UI 自动化在拖拽落点定位上失败）；缩放 +/- 按钮未逐个点（用 Controls 存在 + 适配/拖拽代替）。
+- Step 4 证据与本机实测（2026-12-09 09:22）：
+  - `pnpm test`：21 个测试文件 / 131 个测试通过（Step 3 为 19/115）。新增 `src/model/middleTable.test.ts` 12 条（默认命名/点击顺序、类型复制含 unsigned/DECIMAL 精度小数位、唯一索引 + 两条 CASCADE 关系、schema round-trip、同表重复、重复点击、同名表、无 PK/复合 PK、可改表名/列名、超长名截断）与 `src/canvas/MiddleTableDialog.test.tsx` 4 条（预览、创建、同表/同名/重名列禁用、Esc）。
+  - `pnpm lint` exit 0；`pnpm build` exit 0（tsc + vite；无新增依赖）。
+  - UI：Vite dev + Playwright（Chrome）实测——工具栏「中间表…」→ 点 users 再点 orders → 浮层预览 `users_orders`、`users_id` INT unsigned、`orders_id` BIGINT、`uk_users_orders_users_orders`、`fk_users_orders_users` / `fk_users_orders_orders`；同表第二次点击提示「同一张表不能重复选择」；中间表名改 `users` 时创建按钮禁用；创建后 3 表 2 关系，`Cmd+Z` 一次回到 2 表 0 关系（undo 1 条）。
+  - 截图（临时，未入库）：`/tmp/dbdraw-step4-2-dialog.png`、`/tmp/dbdraw-step4-4-created.png`。
 
 ## 决策
 
@@ -98,10 +103,14 @@
 | 2026-12-09 | `fixtures/100tables.erd.json` 由 `scripts/gen-fixture.ts` + 固定种子生成，`pnpm gen:fixture` 可重建 | 产物入库便于审阅；Node 26 原生剥离类型，不新增依赖 |
 | 2026-12-09 | 项目切换时自动 `fitView`（`maxZoom=1`），并清空 notice/FPS | 实测打开新项目仍沿用上个项目的缩放，导致只看到一角 |
 | 2026-12-09 | “禁止拖拽非法父表”实现为“拖到非法父表时拒绝并提示” | 拖拽开始前无法预知落点，不能预先禁用起点锚点 |
+| 2026-12-09 | 中间表入口：画布工具栏「中间表…」→ 点两张表（先左后右）→ 浮层预览可改表名/列名 | 满足 §4“点击顺序”；浮层不阻塞画布，不新增模态编辑流 |
+| 2026-12-09 | 中间表两侧外键列 NOT NULL（而非可空），两条关系均 CASCADE；一次创建只产生一条 undo | 唯一索引下 NULL 允许重复关联行；整次创建走一次 updateProject |
+| 2026-12-09 | 索引/FK 超长名：前 55 字符 + `_` + 8 位 FNV-1a hash；中间表名超 64 直接禁用 | 确定性命名且 ≤64；表名超长按 §4 禁用而不是自动截断 |
+| 2026-12-09 | 中间表 FK 名不入模型，由纯函数 `middleTableNames()` 生成并在浮层展示 | §3 模型没有 FK 名字段；Step 5 DDL 需复用同一规则 |
 
 ## 阻塞
 
-- **MySQL root 认证失败**：`mysql -uroot -e 'SELECT VERSION()'` → `ERROR 1045`；无 `~/.my.cnf` / `~/.mylogin.cnf`。Step 5 前需建 `dbdraw_test` 库与受限用户，凭据放 `~/.my.cnf`（600）。Step 3 无阻塞。
+- **MySQL root 认证失败**：`mysql -uroot -e 'SELECT VERSION()'` → `ERROR 1045`；无 `~/.my.cnf` / `~/.mylogin.cnf`。Step 5 前需建 `dbdraw_test` 库与受限用户，凭据放 `~/.my.cnf`（600）。Step 3/4 无阻塞；Step 5 起被此项阻塞。
 
 ## 风险
 
@@ -121,3 +130,5 @@
 - Step 2 允许“红框但模型暂时非法”（如自增未设主键/唯一键、ENUM 未填值）；保存前整体校验与 DDL 拦截在 Step 5 落地。
 - 字段/表删除已提前实现；删除父字段会删除引用它的关系，Step 3 画布删除时需复用同一套 `removeField/removeTable` 级联逻辑。
 - Step 2 删除按钮视觉被用户标注“功能正常但不美观”，留到 UI 打磨阶段调整。
+- Step 4 的 FK 名未写入模型：Step 5 DDL 必须复用 `middleTableNames()` 的 `fk_<child>_<parent>` 规则；若 Step 5 采用 §5 的 `fk_<child>_<parent>_<n>`，需先对齐并补测试。
+- 中间表外键列 NOT NULL 与 CASCADE 是本次决策，PLAN §4 未写死；若用户要求可空，改 `foreignKeyField(..., false)` 并补 SET NULL 场景。

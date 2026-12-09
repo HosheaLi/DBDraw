@@ -1052,3 +1052,153 @@ body,
     color: #f0d8a0;
   }
 }
+
+/* Step 4：一键中间表浮层 */
+.middle-table-panel {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 6;
+  width: min(380px, calc(100% - 24px));
+  padding: 12px 14px;
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  font-size: 12px;
+}
+
+.middle-table-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.middle-table-head h2 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.middle-table-close {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #666;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.middle-table-close:hover {
+  border-color: #ddd;
+  background: #f3f3f3;
+}
+
+.middle-table-row {
+  display: flex;
+  gap: 8px;
+}
+
+.middle-table-row label,
+.middle-table-field {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  margin-bottom: 8px;
+}
+
+.middle-table-row label > span,
+.middle-table-field > span {
+  font-size: 11px;
+  color: #6b6b6b;
+}
+
+.middle-table-row select,
+.middle-table-row input,
+.middle-table-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 3px 5px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #fff;
+  font: inherit;
+}
+
+.middle-table-preview {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: 2px 8px;
+  margin: 4px 0 8px;
+  padding: 8px;
+  border-radius: 6px;
+  background: #f6f8fa;
+}
+
+.middle-table-preview dt {
+  color: #6b6b6b;
+}
+
+.middle-table-preview dd {
+  margin: 0;
+  word-break: break-all;
+}
+
+.middle-table-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.middle-table-actions button {
+  padding: 4px 12px;
+  border: 1px solid #c9c9c9;
+  border-radius: 5px;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.middle-table-actions button.primary {
+  color: #fff;
+  background: #1677ff;
+  border-color: #1677ff;
+}
+
+.middle-table-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (prefers-color-scheme: dark) {
+  .middle-table-panel {
+    border-color: #4a4a4a;
+    background: #2b2b2b;
+  }
+
+  .middle-table-row select,
+  .middle-table-row input,
+  .middle-table-field input,
+  .middle-table-actions button {
+    color: #e8e8e8;
+    border-color: #4a4a4a;
+    background: #383838;
+  }
+
+  .middle-table-preview {
+    background: #222;
+  }
+
+  .middle-table-actions button.primary {
+    color: #fff;
+    background: #1677ff;
+    border-color: #1677ff;
+  }
+}

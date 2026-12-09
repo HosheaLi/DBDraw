@@ -19,6 +19,10 @@ import {
 import "@xyflow/react/dist/style.css";
 
 import { isEditableTarget } from "../lib/dom";
+import {
+  defaultMiddleTableInput,
+  type MiddleTableInput,
+} from "../model/middleTable";
 import { addRelation, describeRelationError } from "../model/relations";
 import { useProjectStore } from "../model/store";
 import { addTable, patchTable } from "../model/tableOps";
@@ -28,6 +32,7 @@ import {
   buildTableNodes,
   type TableFlowNode,
 } from "./nodes";
+import { MiddleTableDialog } from "./MiddleTableDialog";
 import { TableNode } from "./TableNode";
 import { TableSearch } from "./TableSearch";
 
@@ -66,6 +71,10 @@ function CanvasInner() {
   const sessionToken = useProjectStore((state) => state.session?.token ?? null);
 
   const [searchOpen, setSearchOpen] = useState(false);
+  const [middlePick, setMiddlePick] = useState<{ leftTableId: string | null } | null>(
+    null,
+  );
+  const [middleInput, setMiddleInput] = useState<MiddleTableInput | null>(null);
   const [fps, setFps] = useState<number | null>(null);
   const [livePositions, setLivePositions] = useState<
     Record<string, { x: number; y: number }>
@@ -214,9 +223,28 @@ function CanvasInner() {
 
   const onNodeClick: NodeMouseHandler<TableFlowNode> = useCallback(
     (_event, node) => {
+      if (middlePick) {
+        if (!middlePick.leftTableId) {
+          setMiddlePick({ leftTableId: node.id });
+          selectTable(node.id);
+          setNotice("已选左表，请再点击右表（Esc 取消）");
+          return;
+        }
+        if (middlePick.leftTableId === node.id) {
+          setNotice("同一张表不能重复选择，请点击另一张表");
+          return;
+        }
+        const input = defaultMiddleTableInput(project, middlePick.leftTableId, node.id);
+        setMiddlePick(null);
+        setNotice(null);
+        if (input) {
+          setMiddleInput(input);
+        }
+        return;
+      }
       selectTable(node.id);
     },
-    [selectTable],
+    [middlePick, project, selectTable, setNotice],
   );
 
   const createTable = useCallback(() => {
@@ -281,6 +309,30 @@ function CanvasInner() {
   }, [focusRequest]);
 
   useEffect(() => {
+    if (!middlePick) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMiddlePick(null);
+        setNotice(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [middlePick, setNotice]);
+
+  const startMiddleTable = useCallback(() => {
+    if (project.tables.length < 2) {
+      setNotice("至少需要两张表才能创建中间表");
+      return;
+    }
+    setMiddleInput(null);
+    setMiddlePick({ leftTableId: null });
+    setNotice("一键中间表：先点击左表，再点击右表（Esc 取消）");
+  }, [project.tables.length, setNotice]);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!event.metaKey || event.key.toLowerCase() !== "f") {
         return;
@@ -332,6 +384,9 @@ function CanvasInner() {
           >
             适配窗口
           </button>
+          <button type="button" onClick={startMiddleTable}>
+            中间表…
+          </button>
           <button type="button" onClick={() => setSearchOpen(true)}>
             查找 ⌘F
           </button>
@@ -353,6 +408,13 @@ function CanvasInner() {
           tables={project.tables}
           onSelect={locateTable}
           onClose={() => setSearchOpen(false)}
+        />
+      ) : null}
+
+      {middleInput ? (
+        <MiddleTableDialog
+          initialInput={middleInput}
+          onClose={() => setMiddleInput(null)}
         />
       ) : null}
     </div>

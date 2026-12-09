@@ -15,6 +15,24 @@ export function primaryKeyFields(table: Table): Field[] {
   return table.fields.filter((field) => field.pk);
 }
 
+/**
+ * 复制被引用主键的类型信息（含 unsigned/长度/小数位/枚举值），生成外键列。
+ * 中间表与拖拽关系共用，避免类型复制规则分叉。
+ */
+export function foreignKeyField(
+  parentKey: Field,
+  name: string,
+  notNull = false,
+): Field {
+  return {
+    ...createField({ name, type: parentKey.type, notNull }),
+    ...(parentKey.len === undefined ? {} : { len: parentKey.len }),
+    ...(parentKey.scale === undefined ? {} : { scale: parentKey.scale }),
+    ...(parentKey.unsigned ? { unsigned: true } : {}),
+    ...(parentKey.enumValues ? { enumValues: [...parentKey.enumValues] } : {}),
+  };
+}
+
 /** 子表外键列名：`<父表>_<父主键>`，超过 64 字符截断。 */
 export function relationFieldName(parent: Table, parentKey: Field): string {
   const raw = `${parent.name}_${parentKey.name}`;
@@ -92,19 +110,11 @@ export function addRelation(
     return { project, relation: null, field: null, error: "找不到表或主键" };
   }
 
-  const field: Field = {
-    ...createField({
-      name: relationFieldName(parent, parentKey),
-      type: parentKey.type,
-      notNull: false,
-    }),
-    ...(parentKey.len === undefined ? {} : { len: parentKey.len }),
-    ...(parentKey.scale === undefined ? {} : { scale: parentKey.scale }),
-    ...(parentKey.unsigned ? { unsigned: true } : {}),
-    ...(parentKey.enumValues
-      ? { enumValues: [...parentKey.enumValues] }
-      : {}),
-  };
+  const field = foreignKeyField(
+    parentKey,
+    relationFieldName(parent, parentKey),
+    false,
+  );
 
   const relation: Relation = {
     id: newId(),
