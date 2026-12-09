@@ -60,6 +60,28 @@ pub struct RestoredDraft {
     pub meta: Option<FileMeta>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JavaFileInput {
+    pub file_name: String,
+    pub content: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JavaTarget {
+    pub token: String,
+    pub path: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JavaExportResult {
+    pub path: String,
+    pub written: bool,
+    pub conflicts: Vec<String>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CommandError {
@@ -86,6 +108,7 @@ impl CommandError {
 #[derive(Default)]
 pub struct SessionState {
     paths: Mutex<HashMap<String, PathBuf>>,
+    java_targets: Mutex<HashMap<String, PathBuf>>,
 }
 
 #[derive(Default)]
@@ -262,6 +285,168 @@ fn ensure_sql_extension(path: PathBuf) -> PathBuf {
     PathBuf::from(raw)
 }
 
+fn is_java_identifier(value: &str) -> bool {
+    let mut chars = value.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    if !(first.is_ascii_alphabetic() || first == '_' || first == '$') {
+        return false;
+    }
+    chars.all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '$')
+}
+
+fn java_target_path(root: &Path, package_path: &str) -> Result<PathBuf, CommandError> {
+    let canonical_root = root
+        .canonicalize()
+        .map_err(|error| command_from_io("无法解析导出目录", error))?;
+    let mut path = canonical_root.clone();
+    for segment in package_path.split('/') {
+        if segment.is_empty() || segment == "." || segment == ".." || !is_java_identifier(segment) {
+            return Err(CommandError::new("invalid_path", "包路径包含非法段"));
+        }
+        path.push(segment);
+    }
+    if !path.starts_with(&canonical_root) {
+        return Err(CommandError::new("invalid_path", "导出路径越出所选目录"));
+    }
+    Ok(path)
+}
+
+fn validate_java_files(files: &[JavaFileInput]) -> Result<(), CommandError> {
+    if files.is_empty() {
+        return Err(CommandError::new("empty", "没有可导出的 Java 文件"));
+    }
+    let mut seen = std::collections::HashSet::new();
+    for file in files {
+        let Some(stem) = file.file_name.strip_suffix(".java") else {
+            return Err(CommandError::new("invalid_path", "Java 文件名必须以 .java 结尾"));
+        };
+        if !is_java_identifier(stem) {
+            return Err(CommandError::new("invalid_path", "Java 文件名不是合法类名"));
+        }
+        if !seen.insert(file.file_name.clone()) {
+            return Err(CommandError::new("invalid_path", "Java 文件名重复"));
+        }
+        if file.content.is_empty() {
+            return Err(CommandError::new("empty", "Java 文件内容为空"));
+        }
+    }
+    Ok(())
+}
+
+fn java_conflicts(target_dir: &Path, files: &[JavaFileInput]) -> Vec<String> {
+    files
+        .iter()
+        .filter(|file| target_dir.join(&file.file_name).exists())
+        .map(|file| file.file_name.clone())
+        .collect()
+}
+
+/// 先写暂存目录，全部成功后再逐个原子 rename；失败按备份回滚。
+fn write_java_files(
+    root: &Path,
+    package_path: &str,
+    files: &[JavaFileInput],
+    overwrite: bool,
+) -> Result<JavaExportResult, CommandError> {
+    validate_java_files(files)?;
+    let target_dir = java_target_path(root, package_path)?;
+    let conflicts = java_conflicts(&target_dir, files);
+    if !conflicts.is_empty() && !overwrite {
+        return Ok(JavaExportResult {
+            path: target_dir.to_string_lossy().to_string(),
+            written: false,
+            conflicts,
+        });
+    }
+
+    let staging = target_dir
+        .parent()
+        .unwrap_or(root)
+        .join(format!(".dbdraw-java-tmp-{}", Uuid::new_v4()));
+    let backup = target_dir
+        .parent()
+        .unwrap_or(root)
+        .join(format!(".dbdraw-java-backup-{}", Uuid::new_v4()));
+    fs::create_dir_all(&staging)
+        .map_err(|error| command_from_io("无法创建暂存目录", error))?;
+
+    let stage_result = (|| -> Result<(), CommandError> {
+        for file in files {
+            fs::write(staging.join(&file.file_name), &file.content)
+                .map_err(|error| command_from_io("无法写入暂存文件", error))?;
+        }
+        Ok(())
+    })();
+    if let Err(error) = stage_result {
+        let _ = fs::remove_dir_all(&staging);
+        return Err(error);
+    }
+
+    let mut moved: Vec<String> = Vec::new();
+    let mut has_backup = false;
+    let commit_result = (|| -> Result<(), CommandError> {
+        fs::create_dir_all(&target_dir)
+            .map_err(|error| command_from_io("无法创建 Java 包目录", error))?;
+        for file in files {
+            let target = target_dir.join(&file.file_name);
+            if target.exists() {
+                if !has_backup {
+                    fs::create_dir_all(&backup)
+                        .map_err(|error| command_from_io("无法创建备份目录", error))?;
+                    has_backup = true;
+                }
+                fs::copy(&target, backup.join(&file.file_name))
+                    .map_err(|error| command_from_io("无法备份已有 Java 文件", error))?;
+            }
+            fs::rename(staging.join(&file.file_name), &target)
+                .map_err(|error| command_from_io("无法替换 Java 文件", error))?;
+            moved.push(file.file_name.clone());
+        }
+        Ok(())
+    })();
+
+    if let Err(error) = commit_result {
+        for name in moved.iter().rev() {
+            let target = target_dir.join(name);
+            let backup_file = backup.join(name);
+            if backup_file.exists() {
+                let _ = fs::copy(&backup_file, &target);
+            } else {
+                let _ = fs::remove_file(&target);
+            }
+        }
+        let _ = fs::remove_dir_all(&staging);
+        if has_backup {
+            let _ = fs::remove_dir_all(&backup);
+        }
+        return Err(error);
+    }
+
+    let _ = fs::remove_dir_all(&staging);
+    if has_backup {
+        let _ = fs::remove_dir_all(&backup);
+    }
+    Ok(JavaExportResult {
+        path: target_dir.to_string_lossy().to_string(),
+        written: true,
+        conflicts,
+    })
+}
+
+fn java_target_for_token(
+    state: &SessionState,
+    token: &str,
+) -> Result<PathBuf, CommandError> {
+    state
+        .java_targets
+        .lock()
+        .ok()
+        .and_then(|targets| targets.get(token).cloned())
+        .ok_or_else(|| CommandError::new("unknown_token", "导出目录已失效，请重新选择"))
+}
+
 fn draft_file(app: &AppHandle) -> Result<PathBuf, CommandError> {
     let directory = app
         .path()
@@ -429,6 +614,60 @@ pub async fn export_sql(
         return Err(CommandError::new("io", "写后校验失败：导出内容不一致"));
     }
     Ok(path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+pub async fn pick_java_dir(
+    app: AppHandle,
+    state: State<'_, SessionState>,
+) -> Result<JavaTarget, CommandError> {
+    let picked = app.dialog().file().blocking_pick_folder();
+    let Some(folder) = picked else {
+        return Err(CommandError::new("cancelled", "已取消选择目录"));
+    };
+    let path = folder
+        .into_path()
+        .map_err(|error| CommandError::io("无法解析所选目录", error))?;
+    let token = Uuid::new_v4().to_string();
+    if let Ok(mut targets) = state.java_targets.lock() {
+        targets.insert(token.clone(), path.clone());
+    }
+    Ok(JavaTarget {
+        token,
+        path: path.to_string_lossy().to_string(),
+    })
+}
+
+#[tauri::command]
+pub fn java_export_conflicts(
+    state: State<'_, SessionState>,
+    token: String,
+    package_path: String,
+    file_names: Vec<String>,
+) -> Result<Vec<String>, CommandError> {
+    let root = java_target_for_token(&state, &token)?;
+    let target_dir = java_target_path(&root, &package_path)?;
+    let files: Vec<JavaFileInput> = file_names
+        .into_iter()
+        .map(|file_name| JavaFileInput {
+            file_name,
+            content: "x".to_string(),
+        })
+        .collect();
+    validate_java_files(&files)?;
+    Ok(java_conflicts(&target_dir, &files))
+}
+
+#[tauri::command]
+pub fn export_java(
+    state: State<'_, SessionState>,
+    token: String,
+    package_path: String,
+    files: Vec<JavaFileInput>,
+    overwrite: bool,
+) -> Result<JavaExportResult, CommandError> {
+    let root = java_target_for_token(&state, &token)?;
+    write_java_files(&root, &package_path, &files, overwrite)
 }
 
 #[tauri::command]
@@ -713,6 +952,137 @@ mod tests {
         let again = backup_before_migration(&path, 0).expect("backup again");
         assert_eq!(again, backup);
         assert_eq!(fs::read_to_string(&backup).expect("read backup"), "{\"schemaVersion\":0}");
+    }
+
+    fn java_file(name: &str, content: &str) -> JavaFileInput {
+        JavaFileInput {
+            file_name: name.to_string(),
+            content: content.to_string(),
+        }
+    }
+
+    #[test]
+    fn java_export_writes_package_files_and_handles_conflicts() {
+        let directory = tempdir().expect("tempdir");
+        let root = directory.path();
+        let files = vec![
+            java_file("User.java", "class User {}"),
+            java_file("Order.java", "class Order {}"),
+        ];
+
+        let first = write_java_files(root, "com/example", &files, false).expect("export");
+        assert!(first.written);
+        assert!(first.conflicts.is_empty());
+        let target = root.join("com/example");
+        assert_eq!(
+            fs::read_to_string(target.join("User.java")).expect("read user"),
+            "class User {}"
+        );
+
+        let conflict = write_java_files(
+            root,
+            "com/example",
+            &[java_file("User.java", "class User { int v; }")],
+            false,
+        )
+        .expect("conflict result");
+        assert!(!conflict.written);
+        assert_eq!(conflict.conflicts, vec!["User.java"]);
+        assert_eq!(
+            fs::read_to_string(target.join("User.java")).expect("read user"),
+            "class User {}"
+        );
+
+        let overwritten = write_java_files(
+            root,
+            "com/example",
+            &[java_file("User.java", "class User { int v; }")],
+            true,
+        )
+        .expect("overwrite");
+        assert!(overwritten.written);
+        assert_eq!(
+            fs::read_to_string(target.join("User.java")).expect("read user"),
+            "class User { int v; }"
+        );
+        assert!(fs::read_dir(root)
+            .expect("read root")
+            .filter_map(|entry| entry.ok())
+            .all(|entry| !entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with(".dbdraw-java-")));
+    }
+
+    #[test]
+    fn java_export_rejects_traversal_and_cleans_up_after_failure() {
+        let directory = tempdir().expect("tempdir");
+        let root = directory.path();
+        let error = write_java_files(
+            root,
+            "../outside",
+            &[java_file("User.java", "class User {}")],
+            false,
+        )
+        .expect_err("traversal must fail");
+        assert_eq!(error.code, "invalid_path");
+        assert!(!root.join("../outside").exists());
+
+        let error = write_java_files(
+            root,
+            "com/example",
+            &[java_file("../User.java", "class User {}")],
+            false,
+        )
+        .expect_err("file traversal must fail");
+        assert_eq!(error.code, "invalid_path");
+
+        // 第二个目标被目录占位：第一个文件必须回滚，且暂存/备份目录清理干净。
+        let target = root.join("com/example");
+        fs::create_dir_all(target.join("Order.java")).expect("blocking dir");
+        let result = write_java_files(root, "com/example", &[
+            java_file("User.java", "class User {}"),
+            java_file("Order.java", "class Order {}"),
+        ], true);
+        assert!(result.is_err());
+        assert!(!target.join("User.java").exists());
+        assert!(fs::read_dir(root)
+            .expect("read root")
+            .filter_map(|entry| entry.ok())
+            .all(|entry| !entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with(".dbdraw-java-")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn java_export_fails_cleanly_on_read_only_target() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let directory = tempdir().expect("tempdir");
+        let root = directory.path();
+        let target = root.join("com/example");
+        fs::create_dir_all(&target).expect("target dir");
+        fs::set_permissions(&target, fs::Permissions::from_mode(0o555)).expect("chmod");
+
+        let result = write_java_files(
+            root,
+            "com/example",
+            &[java_file("User.java", "class User {}")],
+            false,
+        );
+        assert!(result.is_err());
+
+        fs::set_permissions(&target, fs::Permissions::from_mode(0o755)).expect("chmod back");
+        assert!(!target.join("User.java").exists());
+        assert!(fs::read_dir(root)
+            .expect("read root")
+            .filter_map(|entry| entry.ok())
+            .all(|entry| !entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with(".dbdraw-java-")));
     }
 
     #[test]

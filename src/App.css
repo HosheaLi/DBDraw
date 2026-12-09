@@ -1273,3 +1273,7 @@ body,
     background: #222;
   }
 }
+
+.export-grid .export-wide {
+  grid-column: 1 / -1;
+}

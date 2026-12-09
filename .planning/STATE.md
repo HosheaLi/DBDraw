@@ -1,10 +1,10 @@
 # STATE — DBDraw
 
-更新时间：2026-12-09 09:41
+更新时间：2026-12-09 09:46
 
 ## 进度
 
-- 当前：**Step 5 完成**（2026-12-09 09:41）。下一步 Step 6（Java 实体）。
+- 当前：**Step 6 完成**（2026-12-09 09:46）。下一步 Step 7（自动布局）。
 - Step 0 证据与本机实测数值：
   - 工具链：`rustc 1.100.1 (20ddd0171 2026-11-25)`、`cargo 1.100.1 (3acc79c0c 2026-11-05)`；Node v26.13.0、pnpm 10.33.0。
   - `pnpm test`：1 个测试文件 / 1 个测试通过。
@@ -62,6 +62,12 @@
   - 真库实测差异（已写进实现）：`DEFAULT CURRENT_DATE` 在 9.7.4 报 1064，必须 `DEFAULT (CURRENT_DATE)`；information_schema 归一为 `curdate()`/`curtime()`；SPATIAL 索引 `SUB_PART=32`；DECIMAL 默认 `0` 归一为 `0.00`。
   - 导出 UI（Vite + Playwright/Chrome）：全部表/当前表（含父表）范围、目标库、DROP 必填、缺父表提示均正常；`export_sql` 由 Rust 原子文本写入，前端不碰路径。
   - 模型冻结：`CURRENT_SCHEMA_VERSION=1`；v0→v1 仅版本号；schema 升为 `fixtures/schema/v1.json`；打开旧版本先写 `<file>.bak.v0`（已存在不覆盖），草稿恢复时备份失败不阻断。
+- Step 6 证据与本机实测（2026-12-09 09:46）：
+  - `pnpm test`：30 个测试文件 / 183 个测试通过（Step 5 为 26/163）。新增 Java 命名/类型/生成/导出浮层测试与 20 份黄金源码（`fixtures/golden/java/{plain,plain-lombok,jpa,mybatis-plus}`）。
+  - `scripts/verify-java` exit 0：plain 5 源文件/5 class、plain-lombok 5/5、jpa 5/5、mybatis-plus 5/6；javac 17.0.20。JPA jar 3.1.0 下载到 `/tmp/dbdraw-java-deps`；MP annotation 3.5.18.1 + MyBatis 3.5.19 来自 `~/.m2`；Lombok 1.18.48。
+  - `pnpm lint` exit 0；`pnpm build` exit 0；`cargo test` 12 passed（新增 Java 导出：包路径校验、冲突返回、覆盖、只读目录、partial failure 回滚/无残留）。
+  - 导出 UI（Vite + Playwright/Chrome）：plain/JPA/MyBatis-Plus 切换、Lombok 仅 plain 可用、非法包名禁用并显示“包名段「2fa」不是合法 Java 标识符”；截图 `/tmp/dbdraw-step6-java-plain.png`、`/tmp/dbdraw-step6-java-jpa-error.png`（临时）。
+  - 编译验证依赖：JPA 缺 jar 时由 `scripts/verify-java` 从 Maven Central 下载到 `/tmp`，不入库；离线环境需预置 `DBDRAW_JPA_JAR`。
 
 ## 决策
 
@@ -122,6 +128,10 @@
 | 2026-12-09 | `schemaVersion=1` 冻结；打开旧版本先写 `.bak.v<old>`，迁移只提升版本号 | PLAN Step 5 要求；当前模型形状不再变，后续只增不改 |
 | 2026-12-09 | 导出范围：全部表 / 当前表（默认递归父表；关闭时提示缺表并省略外键） | 满足 §5 复制单表要求，且缺表脚本仍可独立执行 |
 | 2026-12-09 | SQL 导出走 Rust `export_sql` 原子文本写，不经前端文件 IO | 守住“文件 IO 只走 Rust”的红线 |
+| 2026-12-09 | Java 命名按 ASCII 白名单清洗；非 ASCII 表/列名退化为 `Table`/`field`，类名冲突 `_2`，字段清洗后重名直接报错 | 生成代码可编译、可预测；避免 Unicode 标识符带来的跨工具差异 |
+| 2026-12-09 | Java 导出两步：选目录得 token → 查冲突 → 确认后写；暂存目录 + 逐文件原子 rename，失败按 `.dbdraw-java-backup-*` 回滚 | 满足覆盖确认与“部分失败无残留”，同时不删除用户目录中的其他文件 |
+| 2026-12-09 | JPA `columnDefinition` 复用 `renderColumnType`（大写 ENUM/SET）；Javadoc 先截断 1000 字符再转义 | 与 DDL 类型单一来源；避免截断把 `&amp;` 实体切半 |
+| 2026-12-09 | Java 导出包路径由前端按 `.` 拆段、Rust 再校验每段标识符并检查仍在前缀内 | 双层校验，防路径穿越 |
 
 ## 阻塞
 
@@ -151,3 +161,7 @@
 - `dbdraw_test` 是用户提供的临时测试库；凭据仅在 `~/.my.cnf`，换机或清理后需重建。
 - DROP 只覆盖导出范围里的表；若库中存在范围外且被引用的表，执行 DROP 仍可能被外部外键阻塞（产品不负责清理范围外表）。
 - `schemaVersion=1` 后字段/索引/关系形状不应再改；新增字段需 v2 迁移与 `.bak.v1` 备份。
+- JPA 复合主键会生成多个 `@Id` 但未生成 `@IdClass`/`@EmbeddedId`，能通过 javac 但 Hibernate 运行时会拒绝；PLAN §5.2 未规定，留待 Step 6 后评审或 v1.1。
+- 非 ASCII 表名/列名会被折叠成 `Table`/`field`，多张中文表得到 `Table`、`Table_2`…；可编译但可读性差。
+- `scripts/verify-java` 的 JPA 依赖首次需联网下载到 `/tmp`；离线环境要设置 `DBDRAW_JPA_JAR`。
+- Java 导出是逐文件回滚，不是整目录原子替换；跨文件系统/进程崩溃仍可能留下已成功写入的部分文件（有暂存与备份清理）。

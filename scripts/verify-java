@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Java 实体编译验证（PLAN Step 6 判据）。
+# 黄金源码由 src/codegen/java/golden.test.ts 生成；这里用 javac 17 编译四种产物。
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+OUT_BASE="${DBDRAW_JAVA_OUT:-/tmp/dbdraw-java-verify}"
+DEPS_DIR="${DBDRAW_JAVA_DEPS:-/tmp/dbdraw-java-deps}"
+rm -rf "$OUT_BASE"
+mkdir -p "$OUT_BASE" "$DEPS_DIR"
+
+find_jar() {
+  local pattern="$1"
+  find "$HOME/.m2/repository" -name "$pattern" -type f 2>/dev/null | sort -V | tail -1
+}
+
+download_jar() {
+  local url="$1" target="$2"
+  if [ ! -f "$target" ]; then
+    curl -fsSL -o "$target" "$url"
+  fi
+  printf '%s' "$target"
+}
+
+JPA_JAR="${DBDRAW_JPA_JAR:-$(find_jar 'jakarta.persistence-api-*.jar')}"
+if [ -z "$JPA_JAR" ]; then
+  JPA_JAR=$(download_jar \
+    "https://repo1.maven.org/maven2/jakarta/persistence/jakarta.persistence-api/3.1.0/jakarta.persistence-api-3.1.0.jar" \
+    "$DEPS_DIR/jakarta.persistence-api-3.1.0.jar")
+fi
+
+MP_JAR="${DBDRAW_MP_JAR:-$(find_jar 'mybatis-plus-annotation-*.jar')}"
+if [ -z "$MP_JAR" ]; then
+  MP_JAR=$(download_jar \
+    "https://repo1.maven.org/maven2/com/baomidou/mybatis-plus-annotation/3.5.18.1/mybatis-plus-annotation-3.5.18.1.jar" \
+    "$DEPS_DIR/mybatis-plus-annotation-3.5.18.1.jar")
+fi
+MYBATIS_JAR="${DBDRAW_MYBATIS_JAR:-$(find_jar 'mybatis-3*.jar')}"
+
+LOMBOK_JAR="${DBDRAW_LOMBOK_JAR:-$(find_jar 'lombok-[0-9]*.jar')}"
+
+compile() {
+  local label="$1" dir="$2" classpath="$3"
+  local out="$OUT_BASE/$label"
+  mkdir -p "$out"
+  local sources
+  sources=$(find "fixtures/golden/java/$dir" -name '*.java' | sort)
+  if [ -z "$sources" ]; then
+    echo "失败：fixtures/golden/java/$dir 没有 Java 源码" >&2
+    exit 1
+  fi
+  # shellcheck disable=SC2086
+  if ! javac -encoding UTF-8 ${classpath:+-cp "$classpath"} -d "$out" $sources; then
+    echo "失败：$label 编译错误" >&2
+    exit 1
+  fi
+  local classes
+  classes=$(find "$out" -name '*.class' | wc -l | tr -d ' ')
+  echo "  ${label}：$(printf '%s\n' "$sources" | wc -l | tr -d ' ') 个源文件 / $classes 个 class"
+}
+
+echo "Java 实体编译验证（javac $(javac -version 2>&1)）"
+compile "plain" "plain" ""
+compile "plain-lombok" "plain-lombok" "$LOMBOK_JAR"
+compile "jpa" "jpa" "$JPA_JAR"
+compile "mybatis-plus" "mybatis-plus" "$MP_JAR${MYBATIS_JAR:+:$MYBATIS_JAR}"
+echo "通过：plain / plain-lombok / jpa / mybatis-plus 均编译成功"

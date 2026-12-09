@@ -5,6 +5,7 @@ import { useCanvasUiStore } from "./canvas/uiStore";
 import { isEditableTarget } from "./lib/dom";
 import { backend, backendErrorMessage, isBackendError } from "./lib/backend";
 import { ExportDialog } from "./ddl/ExportDialog";
+import { JavaExportDialog } from "./codegen/java/JavaExportDialog";
 import { Workspace } from "./grid/Workspace";
 import { createEmptyProject } from "./model/factory";
 import { serializeProject } from "./model/serialize";
@@ -34,6 +35,7 @@ export default function App() {
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [errorDialog, setErrorDialog] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const [javaExportOpen, setJavaExportOpen] = useState(false);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   const exitingRef = useRef(false);
@@ -393,6 +395,9 @@ export default function App() {
         <button type="button" onClick={() => setExportOpen(true)} disabled={busy}>
           导出 SQL…
         </button>
+        <button type="button" onClick={() => setJavaExportOpen(true)} disabled={busy}>
+          导出 Java…
+        </button>
         <button
           type="button"
           onClick={() => useProjectStore.getState().undo()}
@@ -446,6 +451,14 @@ export default function App() {
         <ExportDialog
           onClose={() => setExportOpen(false)}
           onExported={(path) => setStatus(`已导出 ${path}`)}
+        />
+      ) : null}
+
+      {javaExportOpen ? (
+        <JavaExportDialog
+          requestConfirm={requestConfirm}
+          onClose={() => setJavaExportOpen(false)}
+          onExported={(path) => setStatus(`已导出 Java 到 ${path}`)}
         />
       ) : null}
 

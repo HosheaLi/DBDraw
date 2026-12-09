@@ -64,6 +64,36 @@ export const backend = {
     return invoke<string>("export_sql", { content, suggestedName });
   },
 
+  pickJavaDir(): Promise<{ token: string; path: string }> {
+    return invoke<{ token: string; path: string }>("pick_java_dir");
+  },
+
+  javaExportConflicts(
+    token: string,
+    packagePath: string,
+    fileNames: string[],
+  ): Promise<string[]> {
+    return invoke<string[]>("java_export_conflicts", {
+      token,
+      packagePath,
+      fileNames,
+    });
+  },
+
+  exportJava(
+    token: string,
+    packagePath: string,
+    files: { fileName: string; content: string }[],
+    overwrite: boolean,
+  ): Promise<{ path: string; written: boolean; conflicts: string[] }> {
+    return invoke<{ path: string; written: boolean; conflicts: string[] }>("export_java", {
+      token,
+      packagePath,
+      files,
+      overwrite,
+    });
+  },
+
   reloadProject(token: string): Promise<ReloadedProject> {
     return invoke<ReloadedProject>("reload_project", { token });
   },

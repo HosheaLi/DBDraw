@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "name": "Java 命名边界",
+  "tables": [
+    {
+      "id": "00000009-0000-4000-8000-000000000009",
+      "name": "naming_edges",
+      "comment": "命名边界 */ <T> &\n@param 不是标签",
+      "x": 0,
+      "y": 0,
+      "fields": [
+        {
+          "id": "00000001-0000-4000-8000-000000000001",
+          "name": "id",
+          "type": "INT",
+          "notNull": true,
+          "pk": true,
+          "autoInc": true,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "00000002-0000-4000-8000-000000000002",
+          "name": "class",
+          "type": "VARCHAR",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "关键字 */ <T> &",
+          "len": 20
+        },
+        {
+          "id": "00000003-0000-4000-8000-000000000003",
+          "name": "2fa",
+          "type": "BOOLEAN",
+          "notNull": true,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "00000004-0000-4000-8000-000000000004",
+          "name": "getClass",
+          "type": "VARCHAR",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "len": 64
+        },
+        {
+          "id": "00000005-0000-4000-8000-000000000005",
+          "name": "serialVersionUID",
+          "type": "BIGINT",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "00000006-0000-4000-8000-000000000006",
+          "name": "user_id",
+          "type": "INT",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "00000007-0000-4000-8000-000000000007",
+          "name": "订单",
+          "type": "VARCHAR",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "len": 10
+        },
+        {
+          "id": "00000008-0000-4000-8000-000000000008",
+          "name": "record",
+          "type": "VARCHAR",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "len": 5
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "id": "0000000b-0000-4000-8000-00000000000b",
+      "name": "user_profile",
+      "comment": "",
+      "x": 0,
+      "y": 0,
+      "fields": [
+        {
+          "id": "0000000a-0000-4000-8000-00000000000a",
+          "name": "id",
+          "type": "INT",
+          "notNull": true,
+          "pk": true,
+          "autoInc": true,
+          "defaultKind": "string",
+          "comment": ""
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "id": "0000000d-0000-4000-8000-00000000000d",
+      "name": "UserProfile",
+      "comment": "",
+      "x": 0,
+      "y": 0,
+      "fields": [
+        {
+          "id": "0000000c-0000-4000-8000-00000000000c",
+          "name": "id",
+          "type": "INT",
+          "notNull": true,
+          "pk": true,
+          "autoInc": true,
+          "defaultKind": "string",
+          "comment": ""
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "id": "00000010-0000-4000-8000-000000000010",
+      "name": "order",
+      "comment": "",
+      "x": 0,
+      "y": 0,
+      "fields": [
+        {
+          "id": "0000000e-0000-4000-8000-00000000000e",
+          "name": "id",
+          "type": "INT",
+          "notNull": true,
+          "pk": true,
+          "autoInc": true,
+          "defaultKind": "string",
+          "comment": ""
+        },
+        {
+          "id": "0000000f-0000-4000-8000-00000000000f",
+          "name": "record",
+          "type": "VARCHAR",
+          "notNull": false,
+          "pk": false,
+          "autoInc": false,
+          "defaultKind": "string",
+          "comment": "",
+          "len": 10
+        }
+      ],
+      "indexes": []
+    }
+  ],
+  "relations": []
+}
