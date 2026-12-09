@@ -1,10 +1,10 @@
 # STATE — DBDraw
 
-更新时间：2026-12-09 09:48
+更新时间：2026-12-09 09:52
 
 ## 进度
 
-- 当前：**Step 7 完成**（2026-12-09 09:48）。下一步 Step 8（打包与发布）。
+- 当前：**Step 8 进行中**（2026-12-09 09:52）：构建/体积/内存/外联/README 已完成；冷启动需重启后复测，GitHub release 无远端。
 - Step 0 证据与本机实测数值：
   - 工具链：`rustc 1.100.1 (20ddd0171 2026-11-25)`、`cargo 1.100.1 (3acc79c0c 2026-11-05)`；Node v26.13.0、pnpm 10.33.0。
   - `pnpm test`：1 个测试文件 / 1 个测试通过。
@@ -73,6 +73,13 @@
   - 100 表 dagre：测试 p50 **16.1 ms** / p95 **24.1 ms**（多次运行 9–24 ms），中心连线近似交叉数 **270**；浏览器内 p50 9.3 ms / p95 18 ms。已写入 `docs/perf.md`，单测不硬断言 <500ms。
   - UI（Vite + Playwright/Chrome）：4 表（3 连通 + 1 孤立）点「自动布局」后坐标重排、孤立表在底部；`Cmd+Z` 一次回到原坐标（history 1 条）。截图 `/tmp/dbdraw-step7-layout.png`（临时）。
   - `pnpm lint` exit 0；`pnpm build` exit 0。
+ - Step 8 证据（部分，2026-12-09 09:52）：
+  - `PATH="$HOME/.cargo/bin:$PATH" pnpm tauri build` exit 0；`DBDraw.app` 4.44 MiB（`du -sh` 4.4M）、`DBDraw_0.1.0_aarch64.dmg` 2.17 MiB（2.2M）。
+  - 空闲内存（启动 4s 后）：app RSS 105,616–111,440 KB，WebContent RSS 53,088 KB；合计约 **155–161 MiB**（`ps -o rss`）。method 说明见 README/STATE 风险。
+  - 外联：`lsof -nP -i -a -p <app>` 与 `<WebContent>` 均 exit 1（无 socket）。
+  - 热启动到窗口：**499 ms**（`open -a` 到 System Events 读到窗口；非计划定义的冷启动）。
+  - README 已写：功能/非目标、粘贴 vs Excel 文件导入、真库验证步骤、未签名安装、无自动更新、配置路径、目录职责。
+  - **未完成**：冷启动（定义“重启后到首帧”）未测；无 git remote，GitHub release 未发布；干净 Mac 安装无法在本机复现。
 
 ## 决策
 
@@ -143,7 +150,8 @@
 
 ## 阻塞
 
-- 无阻塞。MySQL 9.7.4 可用：账号 `dbdraw_test`（临时测试库，凭据在 `~/.my.cnf`，600）；该账号无 DROP/CREATE DATABASE 权限，verify 脚本按“清空库内表”处理。
+- **Step 8 冷启动**：计划定义为“重启后到首帧”，需要用户重启本机后复测；本轮不能代用户重启。GitHub release 因仓库无 remote 未发布；干净 Mac 安装步骤未实测。
+- MySQL/DDL/Java 无阻塞。MySQL 9.7.4 可用：账号 `dbdraw_test`（临时测试库，凭据在 `~/.my.cnf`，600）；该账号无 DROP/CREATE DATABASE 权限，verify 脚本按“清空库内表”处理。
 
 ## 风险
 
