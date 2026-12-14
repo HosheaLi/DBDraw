@@ -36,9 +36,9 @@ PATH="$HOME/.cargo/bin:$PATH" pnpm tauri build
 
 构建产物在 `src-tauri/target/release/bundle/`：`macos/DBDraw.app` 与 `dmg/DBDraw_0.1.0_aarch64.dmg`。
 
-### 从 Release 安装（发布后）
+### 从 Release 安装（v0.1.0）
 
-1. 下载 `DBDraw_<version>_aarch64.dmg`，打开后把 `DBDraw.app` 拖进「应用程序」。
+1. 从 [GitHub Releases](https://github.com/HosheaLi/DBDraw/releases) 下载 `DBDraw_0.1.0_aarch64.dmg`，打开后把 `DBDraw.app` 拖进「应用程序」。
 2. 应用未签名；首次启动被 Gatekeeper 拦截时：右键 `DBDraw.app` →「打开」，或执行
    ```bash
    xattr -dr com.apple.quarantine /Applications/DBDraw.app

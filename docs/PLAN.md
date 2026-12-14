@@ -16,7 +16,7 @@
 | Step 5 MySQL 9 DDL | 完成 | 黄金文件 + `scripts/verify-ddl` 通过；schema v1 已冻结 |
 | Step 6 Java 实体 | 完成 | 三模板 + Lombok + `scripts/verify-java` 通过 |
 | Step 7 自动布局 | 完成 | dagre 零重叠、性能记录在 `docs/perf.md` |
-| Step 8 打包与发布 | 部分完成 | 白屏已修复并可渲染；正式“重启后到首帧”冷启动未复测；GitHub 公开仓库已推送，Release 尚未发布 |
+| Step 8 打包与发布 | 部分完成 | 白屏已修复并可渲染；正式“重启后到首帧”冷启动未复测；GitHub 公开仓库已推送，Release v0.1.0 已发布（含 DMG），本机安装验证通过 |
 
 ## 1. 目标与非目标
 

@@ -4,7 +4,7 @@
 
 ## 进度
 
-- 当前：**Step 8 部分完成（release 可构建并可渲染；正式冷启动待重启复测；GitHub 公开仓库已推送，GitHub Release 未发布）**（2026-12-14）。代码事实基线见 `docs/BASELINE.md`，性能记录见 `docs/perf.md`。
+- 当前：**Step 8 部分完成（release 可构建、已在本机安装验证并可渲染；正式冷启动待重启复测；GitHub Release v0.1.0 已发布并附 DMG）**（2026-12-14）。代码事实基线见 `docs/BASELINE.md`，性能记录见 `docs/perf.md`。
 - Step 0 证据与本机实测数值：
   - 工具链：`rustc 1.100.1 (20ddd0171 2026-11-25)`、`cargo 1.100.1 (3acc79c0c 2026-11-05)`；Node v26.13.0、pnpm 10.33.0。
   - `pnpm test`：1 个测试文件 / 1 个测试通过。
@@ -99,7 +99,16 @@
   - `PATH="$HOME/.cargo/bin:$PATH" pnpm tauri build` exit 0；`DBDraw.app` **4.49 MiB**、`DBDraw_0.1.0_aarch64.dmg` **2.23 MiB**。
   - `scripts/measure-startup`（未重启系统）：**1107 ms**；这是热启动，不等于计划定义的“重启后到首帧”冷启动。
   - 未重新执行需要本机 MySQL/JDK 的 `scripts/verify-ddl` / `scripts/verify-java`；其 2026-12-09 通过记录保留在上方。
-- 下一步：已创建并推送 GitHub 公开仓库 <https://github.com/HosheaLi/DBDraw>（远端名 `github`，`origin` 仍为 Gitea NAS）；发布前重启机器后用 `scripts/measure-startup` 复测正式冷启动；在干净 Mac 上验证安装/Gatekeeper 步骤；按需发布 GitHub Release。
+- 下一步：已创建并推送 GitHub 公开仓库 <https://github.com/HosheaLi/DBDraw>（远端名 `github`，`origin` 仍为 Gitea NAS）；发布前重启机器后用 `scripts/measure-startup` 复测正式冷启动；在干净 Mac 上验证安装/Gatekeeper 步骤。
+
+## 2026-12-14 安装验证与 Release
+
+- DMG：`src-tauri/target/release/bundle/dmg/DBDraw_0.1.0_aarch64.dmg`（2.2M，SHA-256 `fb7e4ab754a0ca5c542b1b198fb94e3098f01151323fa53c7c29c005e6704232`）；`hdiutil verify` 校验通过。
+- 挂载内容：`DBDraw.app`、`Applications -> /Applications` 符号链接、`.VolumeIcon.icns`；应用 `arm64`、`CFBundleIdentifier=dev.dbdraw.DBDraw`、版本 `0.1.0`；ad-hoc linker-signed，无 Developer ID 签名。
+- 本机安装：用 `ditto` 从挂载 DMG 复制到 `/Applications/DBDraw.app`，`diff -qr` 确认与 DMG 内 bundle 完全一致；`/Applications/DBDraw.app` 已保留（实际安装）。
+- Gatekeeper 验证边界：本机 `spctl --status` 为 `assessments disabled`，无法在本机复现下载后的系统拦截弹窗；已模拟写入 `com.apple.quarantine` 并验证 README 的 `xattr -dr com.apple.quarantine /Applications/DBDraw.app` 可清除。干净 Mac 上的首次启动拦截/右键打开流程仍未实测。
+- 启动验证：`scripts/measure-startup /Applications/DBDraw.app` 输出 `cold_start_ms=484`（未重启系统，实际为热启动）；窗口标题“未命名项目”、尺寸 1280×800，截图确认界面正常渲染（非白屏），检测到旧草稿恢复横幅但应用可用。验证后已正常退出应用。
+- GitHub Release：`v0.1.0` 已发布，附件 `DBDraw_0.1.0_aarch64.dmg`，地址 <https://github.com/HosheaLi/DBDraw/releases/tag/v0.1.0>。
 
 ## 决策
 
@@ -175,11 +184,12 @@
 | 2026-12-14 | README 以中文 `README.md` 为主，新增英文 `README.en.md` | 面向 GitHub 读者提供双语入口，中文文档仍为默认 |
 | 2026-12-14 | 本次未提交的 UI/壳层改动与文档一起提交，未推送远端 | 当前改动已通过测试/构建；按全局规则只做本地提交 |
 | 2026-12-14 | 确认后创建公开 GitHub 仓库 `HosheaLi/DBDraw` 并推送 `main` | 用户明确确认公开发布；推送走 SSH 443，保留 Gitea `origin` 不动 |
+| 2026-12-14 | 本机验证 DMG 挂载/复制/清除隔离属性/启动后，发布 GitHub Release `v0.1.0` 并附 DMG | 用户明确要求先验证并实际安装，确认无误后发布 |
 
 ## 阻塞
 
 - **Step 8 冷启动**：白屏修复后需要用户再次重启本机后运行 `scripts/measure-startup`；此前 855ms 是白屏首帧，作废；2026-12-14 的 1107ms 是未重启系统的热启动，不能替代正式冷启动。
-- **GitHub Release**：公开仓库已推送至 <https://github.com/HosheaLi/DBDraw>（远端 `github`，`main` 已同步）；GitHub Release 与 DMG 附件尚未发布。
+- **Gatekeeper 干净环境**：本机 `spctl --status` 为 `assessments disabled`，无法复现下载后的 Gatekeeper 拦截弹窗；README 的右键打开/xattr 步骤仍需在启用 Gatekeeper 的干净 Mac 上验证。
 - **干净 Mac 安装**：Gatekeeper/未签名安装流程只在本机按文档准备，未在另一台机器复现。
 - MySQL/DDL/Java 无阻塞。MySQL 9.7.4 可用：账号 `dbdraw_test`（临时测试库，凭据在 `~/.my.cnf`，600）；该账号无 DROP/CREATE DATABASE 权限，verify 脚本按“清空库内表”处理。
 

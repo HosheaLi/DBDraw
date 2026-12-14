@@ -36,9 +36,9 @@ PATH="$HOME/.cargo/bin:$PATH" pnpm tauri build
 
 Bundles are written to `src-tauri/target/release/bundle/`: `macos/DBDraw.app` and `dmg/DBDraw_0.1.0_aarch64.dmg`.
 
-### Install from a Release (when published)
+### Install from a Release (v0.1.0)
 
-1. Download `DBDraw_<version>_aarch64.dmg` and drag `DBDraw.app` into Applications.
+1. Download `DBDraw_0.1.0_aarch64.dmg` from [GitHub Releases](https://github.com/HosheaLi/DBDraw/releases) and drag `DBDraw.app` into Applications.
 2. The app is unsigned. If Gatekeeper blocks the first launch, right-click `DBDraw.app` → Open, or run:
    ```bash
    xattr -dr com.apple.quarantine /Applications/DBDraw.app

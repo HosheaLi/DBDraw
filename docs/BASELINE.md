@@ -188,13 +188,14 @@ Tauri command（Rust 持有路径 token；前端不传任意路径）
 - `pnpm build`：exit 0（`tsc` + `vite build`；JS 654.91 kB / gzip 206.25 kB、CSS 36.07 kB / gzip 6.80 kB；Vite 提示 chunk >500 kB 与 react-compiler-runtime 模块级指令警告，不影响构建）。
 - `cargo test --manifest-path src-tauri/Cargo.toml`：**12 passed**（原子写/.bak、非法 JSON、中断临时文件、SQL 文本写、迁移备份、三表 fixture、外部修改检测、扩展名、草稿字段、Java 导出冲突/覆盖/路径穿越/只读目录/回滚等）。
 - `PATH="$HOME/.cargo/bin:$PATH" pnpm tauri build`：exit 0；`DBDraw.app` **4.49 MiB**、`DBDraw_0.1.0_aarch64.dmg` **2.23 MiB**；`scripts/measure-startup`（未重启系统，仅是热启动）**1107 ms**。正式冷启动仍需重启复测。
+- 安装验证（2026-12-14）：DMG `hdiutil verify` 通过；挂载后含 `DBDraw.app` 与 `Applications` 链接；`ditto` 安装到 `/Applications/DBDraw.app` 后与 DMG 内 bundle 一致；ad-hoc 签名、arm64、`dev.dbdraw.DBDraw 0.1.0`；本机 Gatekeeper `assessments disabled`，无法复现系统拦截弹窗，模拟 quarantine 后验证 `xattr -dr com.apple.quarantine` 可清除；从 `/Applications` 启动窗口正常渲染（热启动 484ms，未重启系统）。
 - 真库/Java 编译验证的历史通过记录与依赖环境见 `.planning/STATE.md`：`scripts/verify-ddl` 与 `scripts/verify-java` 曾在 2026-12-09 通过；本次文档整理未重新执行这两条需要本机 MySQL/工具链依赖的脚本。
 - CI：`.github/workflows/ci.yml` 使用 Node 24 + pnpm 10.33.0；步骤为 frozen lockfile 安装、测试、构建；Tauri build 未进 CI（需 macOS runner）。
 
 ## 13. 已知限制与风险（摘要）
 
 - Step 8 正式“重启后到首帧”冷启动尚未在白屏修复后重新测量；此前白屏首帧数值作废，热启动数值不能替代冷启动。
-- GitHub 公开仓库已创建并推送：<https://github.com/HosheaLi/DBDraw>（本地远端名 `github`；`origin` 仍是 Gitea NAS 地址）。GitHub Release 尚未发布；干净 Mac 安装与 Gatekeeper 流程未在另一台机器复现。
+- GitHub 公开仓库已创建并推送：<https://github.com/HosheaLi/DBDraw>（本地远端名 `github`；`origin` 仍是 Gitea NAS 地址）。GitHub Release `v0.1.0` 已发布并附 `DBDraw_0.1.0_aarch64.dmg`：<https://github.com/HosheaLi/DBDraw/releases/tag/v0.1.0>。干净 Mac 的 Gatekeeper 流程未在另一台机器复现。
 - JPA 复合主键生成多个 `@Id` 的问题（见 §9）。
 - MySQL 9.7.4 为 innovation release；NAS 版本未验证；`dbdraw_test` 账号无库级 DROP/CREATE 权限，verify 脚本按清空库内表处理。
 - `GEOMETRY` + SPATIAL 索引在 MySQL 9.7.4 产生 3674 提示（无 SRID），verify 白名单该警告；v1 模型无 SRID。
