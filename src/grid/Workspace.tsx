@@ -3,10 +3,7 @@ import { useEffect } from "react";
 import { Canvas } from "../canvas/Canvas";
 import { RelationList } from "../canvas/RelationList";
 import { useCanvasUiStore } from "../canvas/uiStore";
-import {
-  MAX_TABLE_COMMENT_LENGTH,
-  validateComment,
-} from "../model/identifiers";
+import { MAX_TABLE_COMMENT_LENGTH, validateComment } from "../model/identifiers";
 import { useProjectStore } from "../model/store";
 import { patchTable, removeTable } from "../model/tableOps";
 import { EditableText } from "./EditableText";
@@ -19,6 +16,7 @@ export interface WorkspaceProps {
     message: string,
     confirmLabel?: string,
     cancelLabel?: string,
+    tone?: "normal" | "danger",
   ) => Promise<boolean>;
 }
 
@@ -28,14 +26,25 @@ export function Workspace({ requestConfirm }: WorkspaceProps) {
   const selectedTableId = useCanvasUiStore((state) => state.selectedTableId);
   const selectTable = useCanvasUiStore((state) => state.selectTable);
 
-  const selected =
-    project.tables.find((table) => table.id === selectedTableId) ?? null;
+  const selected = project.tables.find((table) => table.id === selectedTableId) ?? null;
 
   useEffect(() => {
     if (selectedTableId && !selected) {
       selectTable(null);
     }
   }, [selected, selectedTableId, selectTable]);
+
+  useEffect(() => {
+    const focusName = () => {
+      window.setTimeout(() => {
+        const input = document.querySelector<HTMLInputElement>(".title-field .cell-input");
+        input?.focus();
+        input?.select();
+      }, 0);
+    };
+    window.addEventListener("dbdraw:focus-table-name", focusName);
+    return () => window.removeEventListener("dbdraw:focus-table-name", focusName);
+  }, []);
 
   const commitTableName = (next: string): string | null => {
     if (!selected) {
@@ -70,9 +79,7 @@ export function Workspace({ requestConfirm }: WorkspaceProps) {
     if (selected.comment !== next) {
       useProjectStore
         .getState()
-        .updateProject((value) =>
-          patchTable(value, selected.id, { comment: next }),
-        );
+        .updateProject((value) => patchTable(value, selected.id, { comment: next }));
     }
     return null;
   };
@@ -84,13 +91,13 @@ export function Workspace({ requestConfirm }: WorkspaceProps) {
     const accepted = await requestConfirm(
       `删除表「${selected.name}」？相关关系、以及子表中指向它的外键列会一并删除。`,
       "删除",
+      "取消",
+      "danger",
     );
     if (!accepted) {
       return;
     }
-    useProjectStore
-      .getState()
-      .updateProject((value) => removeTable(value, selected.id));
+    useProjectStore.getState().updateProject((value) => removeTable(value, selected.id));
     selectTable(null);
   };
 
@@ -100,7 +107,7 @@ export function Workspace({ requestConfirm }: WorkspaceProps) {
         <Canvas />
       </section>
 
-      <aside className="inspector" aria-label="表编辑器">
+      <aside className={`inspector${selected ? "" : " empty"}`} aria-label="表编辑器">
         {selected ? (
           <>
             <div className="table-editor-head">
@@ -118,9 +125,7 @@ export function Workspace({ requestConfirm }: WorkspaceProps) {
                 <EditableText
                   value={selected.comment}
                   ariaLabel="表注释"
-                  validate={(next) =>
-                    validateComment(next, MAX_TABLE_COMMENT_LENGTH, "表注释")
-                  }
+                  validate={(next) => validateComment(next, MAX_TABLE_COMMENT_LENGTH, "表注释")}
                   onCommit={commitTableComment}
                 />
               </label>
@@ -132,20 +137,14 @@ export function Workspace({ requestConfirm }: WorkspaceProps) {
                 删除表
               </button>
             </div>
-            <FieldGrid
-              key={selected.id}
-              tableId={selected.id}
-              requestConfirm={requestConfirm}
-            />
+            <FieldGrid key={selected.id} tableId={selected.id} requestConfirm={requestConfirm} />
             <IndexEditor tableId={selected.id} />
             <RelationList tableId={selected.id} requestConfirm={requestConfirm} />
           </>
         ) : (
           <div className="empty-state">
             <p>点击画布中的表编辑字段；或点画布左上角「+ 新建表」。</p>
-            <p className="hint">
-              从表节点右侧锚点拖到另一张表可建立 1:N，起点是子表、落点是父表。
-            </p>
+            <p className="hint">从表节点右侧锚点拖到另一张表可建立 1:N，起点是子表、落点是父表。</p>
           </div>
         )}
       </aside>

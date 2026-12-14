@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createField, createTable } from "../model/factory";
 import type { Field } from "../model/types";
 import { useProjectStore } from "../model/store";
+import { flushActiveEditable } from "../lib/dom";
 import { FieldGrid } from "./FieldGrid";
 
 function seed(fields: Field[]): string {
@@ -57,6 +58,19 @@ describe("行内字段网格键盘流", () => {
     cleanup();
   });
 
+  it("保存前 flush 当前单元格草稿", async () => {
+    const user = userEvent.setup();
+    render(<FieldGrid tableId={tableId} requestConfirm={async () => true} />);
+
+    const first = screen.getByLabelText("第 1 行 名称") as HTMLInputElement;
+    await user.click(first);
+    await user.clear(first);
+    await user.type(first, "saved_before_flush");
+    flushActiveEditable();
+
+    await waitFor(() => expect(currentFields()[0].name).toBe("saved_before_flush"));
+  });
+
   it("Enter 提交并下移，末行 Enter 新增字段", async () => {
     const user = userEvent.setup();
     render(<FieldGrid tableId={tableId} requestConfirm={async () => true} />);
@@ -68,17 +82,15 @@ describe("行内字段网格键盘流", () => {
     await user.keyboard("{Enter}");
 
     await waitFor(() => expect(currentFields()[0].name).toBe("user_id"));
-    await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByLabelText("第 2 行 名称")),
-    );
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("第 2 行 名称")));
 
     const last = screen.getByLabelText("第 3 行 名称") as HTMLInputElement;
     await user.click(last);
     await user.keyboard("{Enter}");
-    await waitFor(() => expect(useProjectStore.getState().project.tables[0].fields).toHaveLength(4));
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByLabelText("第 4 行 名称")),
+      expect(useProjectStore.getState().project.tables[0].fields).toHaveLength(4),
     );
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("第 4 行 名称")));
   });
 
   it("Tab 提交并右移", async () => {
@@ -92,9 +104,7 @@ describe("行内字段网格键盘流", () => {
     await user.keyboard("{Tab}");
 
     await waitFor(() => expect(currentFields()[0].name).toBe("handle"));
-    await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByLabelText("第 1 行 类型")),
-    );
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("第 1 行 类型")));
   });
 
   it("Esc 取消本次编辑，不写入模型", async () => {
@@ -128,9 +138,7 @@ describe("行内字段网格键盘流", () => {
     fireEvent.keyDown(first, { key: "Enter" });
 
     await waitFor(() => expect(currentFields()[0].name).toBe("ime_name"));
-    await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByLabelText("第 2 行 名称")),
-    );
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("第 2 行 名称")));
   });
 
   it("粘贴 TSV 从当前单元格开始填充并补字段", async () => {
@@ -204,9 +212,7 @@ describe("行内字段网格键盘流", () => {
     fireEvent.change(textarea, { target: { value: 'a,b\nit\'s\n"quoted"\n' } });
     await user.click(screen.getByRole("button", { name: "保存" }));
 
-    await waitFor(() =>
-      expect(currentFields()[0].enumValues).toEqual(["a,b", "it's", '"quoted"']),
-    );
+    await waitFor(() => expect(currentFields()[0].enumValues).toEqual(["a,b", "it's", '"quoted"']));
   });
 
   it("类型下拉打开时 Enter 只确认选择，不新增行", async () => {

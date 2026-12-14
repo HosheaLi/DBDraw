@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import { useCanvasUiStore } from "./canvas/uiStore";
-import { isEditableTarget } from "./lib/dom";
+import { flushActiveEditable, isEditableTarget } from "./lib/dom";
+import { useDialogFocus } from "./lib/dialog";
 import { backend, backendErrorMessage, isBackendError } from "./lib/backend";
 import { ExportDialog } from "./ddl/ExportDialog";
 import { JavaExportDialog } from "./codegen/java/JavaExportDialog";
@@ -20,7 +22,131 @@ interface ConfirmState {
   message: string;
   confirmLabel: string;
   cancelLabel: string;
+  tone: "normal" | "danger";
   resolve: (accepted: boolean) => void;
+}
+
+interface ChoiceOption {
+  value: string;
+  label: string;
+  tone?: "normal" | "danger" | "primary";
+}
+
+interface ChoiceState {
+  message: string;
+  options: ChoiceOption[];
+  resolve: (value: string | null) => void;
+}
+
+function ErrorDialog({ message, onClose }: { message: string; onClose: () => void }) {
+  const ref = useDialogFocus<HTMLDivElement>(onClose);
+  return (
+    <div className="modal-backdrop" role="presentation">
+      <div
+        ref={ref}
+        className="modal"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="error-dialog-text"
+        tabIndex={-1}
+      >
+        <p id="error-dialog-text">{message}</p>
+        <div className="modal-actions">
+          <button type="button" className="primary" onClick={onClose}>
+            确定
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HelpDialog({ onClose }: { onClose: () => void }) {
+  const ref = useDialogFocus<HTMLDivElement>(onClose);
+  return (
+    <div className="modal-backdrop" role="presentation">
+      <div
+        ref={ref}
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="help-dialog-title"
+        tabIndex={-1}
+      >
+        <h2 id="help-dialog-title">键盘快捷键</h2>
+        <ul className="help-list">
+          <li>
+            <kbd>⌘N</kbd> 新建项目
+          </li>
+          <li>
+            <kbd>⌘O</kbd> 打开项目
+          </li>
+          <li>
+            <kbd>⌘S</kbd> 保存
+          </li>
+          <li>
+            <kbd>⇧⌘S</kbd> 另存为
+          </li>
+          <li>
+            <kbd>⌘F</kbd> 查找表
+          </li>
+          <li>
+            <kbd>⌘Z</kbd> 撤销 / <kbd>⇧⌘Z</kbd> 重做
+          </li>
+          <li>
+            <kbd>Esc</kbd> 取消当前编辑或关闭浮层
+          </li>
+        </ul>
+        <div className="modal-actions">
+          <button type="button" className="primary" onClick={onClose}>
+            关闭
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ChoiceDialog({
+  state,
+  onSettle,
+}: {
+  state: ChoiceState;
+  onSettle: (value: string | null) => void;
+}) {
+  const ref = useDialogFocus<HTMLDivElement>(() => onSettle(null));
+  return (
+    <div className="modal-backdrop" role="presentation">
+      <div
+        ref={ref}
+        className="modal"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="choice-dialog-text"
+        tabIndex={-1}
+      >
+        <p id="choice-dialog-text">{state.message}</p>
+        <div className="modal-actions">
+          {state.options.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className={
+                option.tone === "primary"
+                  ? "primary"
+                  : option.tone === "danger"
+                    ? "danger"
+                    : undefined
+              }
+              onClick={() => onSettle(option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export default function App() {
@@ -33,24 +159,52 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [draftPrompt, setDraftPrompt] = useState(false);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
+  const [choiceState, setChoiceState] = useState<ChoiceState | null>(null);
   const [errorDialog, setErrorDialog] = useState<string | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [javaExportOpen, setJavaExportOpen] = useState(false);
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
   const exitingRef = useRef(false);
   const confirmRef = useRef<ConfirmState | null>(null);
+  const choiceRef = useRef<ChoiceState | null>(null);
   const modalRef = useRef<HTMLDivElement>(null);
 
+  const hasUnsavedChanges = useCallback(() => {
+    flushActiveEditable();
+    return selectDirty(useProjectStore.getState());
+  }, []);
+
   const requestConfirm = useCallback(
-    (message: string, confirmLabel = "确定", cancelLabel = "取消"): Promise<boolean> =>
+    (
+      message: string,
+      confirmLabel = "确定",
+      cancelLabel = "取消",
+      tone: "normal" | "danger" = "normal",
+    ): Promise<boolean> =>
       new Promise<boolean>((resolve) => {
-        const next = { message, confirmLabel, cancelLabel, resolve };
+        const next = { message, confirmLabel, cancelLabel, tone, resolve };
         confirmRef.current = next;
         setConfirmState(next);
       }),
     [],
   );
+
+  const requestChoice = useCallback(
+    (message: string, options: ChoiceOption[]): Promise<string | null> =>
+      new Promise<string | null>((resolve) => {
+        const next = { message, options, resolve };
+        choiceRef.current = next;
+        setChoiceState(next);
+      }),
+    [],
+  );
+
+  const settleChoice = useCallback((value: string | null) => {
+    const current = choiceRef.current;
+    choiceRef.current = null;
+    setChoiceState(null);
+    current?.resolve(value);
+  }, []);
 
   const settleConfirm = useCallback((accepted: boolean) => {
     const current = confirmRef.current;
@@ -63,8 +217,11 @@ export default function App() {
     if (!confirmState) {
       return;
     }
-    const buttons = Array.from(modalRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? []);
-    buttons[buttons.length - 1]?.focus();
+    const buttons = Array.from(
+      modalRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? [],
+    );
+    const initial = confirmState.tone === "danger" ? buttons[0] : buttons[buttons.length - 1];
+    initial?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -100,7 +257,15 @@ export default function App() {
   }, []);
 
   const newProject = useCallback(async () => {
-    if (dirtyRef.current && !(await requestConfirm("当前项目有未保存修改，新建将丢弃这些修改。继续？", "新建"))) {
+    if (
+      hasUnsavedChanges() &&
+      !(await requestConfirm(
+        "当前项目有未保存修改，新建将丢弃这些修改。继续？",
+        "新建",
+        "取消",
+        "danger",
+      ))
+    ) {
       return;
     }
     useProjectStore.getState().replaceProject(createEmptyProject(), null);
@@ -110,7 +275,15 @@ export default function App() {
   }, [requestConfirm]);
 
   const openProject = useCallback(async () => {
-    if (dirtyRef.current && !(await requestConfirm("当前项目有未保存修改，打开新文件将丢弃这些修改。继续？", "打开"))) {
+    if (
+      hasUnsavedChanges() &&
+      !(await requestConfirm(
+        "当前项目有未保存修改，打开新文件将丢弃这些修改。继续？",
+        "打开",
+        "取消",
+        "danger",
+      ))
+    ) {
       return;
     }
     setBusy(true);
@@ -150,10 +323,11 @@ export default function App() {
     } finally {
       setBusy(false);
     }
-  }, [requestConfirm, showError]);
+  }, [hasUnsavedChanges, requestConfirm, showError]);
 
   const persist = useCallback(
     async (force: boolean, saveAs = false): Promise<boolean> => {
+      flushActiveEditable();
       const state = useProjectStore.getState();
       const content = serializeProject(state.project);
       setBusy(true);
@@ -189,12 +363,19 @@ export default function App() {
           return false;
         }
         if (isBackendError(error) && error.code === "conflict" && !force && state.session) {
-          const reload = await requestConfirm(
-            "磁盘文件已被外部修改。重新加载磁盘内容会丢弃当前修改；取消后可继续选择覆盖或另存。",
-            "重新加载",
-            "继续",
+          const choice = await requestChoice(
+            "磁盘文件已被外部修改。重新加载会丢弃当前修改；覆盖会写入磁盘；另存为保留当前内容。",
+            [
+              { value: "cancel", label: "取消" },
+              { value: "reload", label: "重新加载", tone: "danger" },
+              { value: "overwrite", label: "覆盖", tone: "danger" },
+              { value: "save-as", label: "另存为", tone: "primary" },
+            ],
           );
-          if (reload) {
+          if (!choice || choice === "cancel") {
+            return false;
+          }
+          if (choice === "reload") {
             try {
               const reloaded = await backend.reloadProject(state.session.token);
               const parsed = parseProject(reloaded.content);
@@ -208,12 +389,7 @@ export default function App() {
               return false;
             }
           }
-          const overwrite = await requestConfirm(
-            "是否覆盖磁盘文件？取消将改为另存为。",
-            "覆盖",
-            "另存为",
-          );
-          return persist(true, !overwrite);
+          return persist(true, choice === "save-as");
         }
         showError(error);
         return false;
@@ -221,7 +397,7 @@ export default function App() {
         setBusy(false);
       }
     },
-    [requestConfirm, showError],
+    [requestChoice, showError],
   );
 
   const restoreDraft = useCallback(async () => {
@@ -233,11 +409,7 @@ export default function App() {
       }
       const parsed = parseProject(restored.content);
       const draftVersion = readSchemaVersion(restored.content);
-      if (
-        restored.token &&
-        draftVersion !== null &&
-        draftVersion < CURRENT_SCHEMA_VERSION
-      ) {
+      if (restored.token && draftVersion !== null && draftVersion < CURRENT_SCHEMA_VERSION) {
         // 原文件可能已删除；备份失败不应阻断草稿恢复。
         await backend.backupMigration(restored.token, draftVersion).catch(() => undefined);
       }
@@ -305,7 +477,10 @@ export default function App() {
         return;
       }
       exitingRef.current = true;
-      if (dirtyRef.current && !(await requestConfirm("有未保存修改，确定退出？", "退出"))) {
+      if (
+        hasUnsavedChanges() &&
+        !(await requestConfirm("有未保存修改，确定退出？", "退出", "取消", "danger"))
+      ) {
         exitingRef.current = false;
         return;
       }
@@ -346,7 +521,64 @@ export default function App() {
       disposed = true;
       unlisteners.forEach((unlisten) => unlisten());
     };
-  }, [requestConfirm]);
+  }, [hasUnsavedChanges, requestConfirm]);
+
+  useEffect(() => {
+    const title = `${project.name || "未命名项目"}${dirty ? " — 已编辑" : ""}`;
+    document.title = title;
+    try {
+      void getCurrentWindow()
+        .setTitle(title)
+        .catch(() => undefined);
+    } catch {
+      // 浏览器/测试环境没有 Tauri 窗口 API。
+    }
+  }, [project.name, dirty]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: UnlistenFn | undefined;
+    void listen<string>("menu-command", (event) => {
+      switch (event.payload) {
+        case "new":
+          void newProject();
+          break;
+        case "open":
+          void openProject();
+          break;
+        case "save":
+          void persist(false);
+          break;
+        case "save-as":
+          void persist(false, true);
+          break;
+        case "export-sql":
+          setExportOpen(true);
+          break;
+        case "export-java":
+          setJavaExportOpen(true);
+          break;
+        case "fit":
+          window.dispatchEvent(new CustomEvent("dbdraw:fit"));
+          break;
+        case "help":
+          setHelpOpen(true);
+          break;
+      }
+    })
+      .then((fn) => {
+        if (disposed) {
+          fn();
+        } else {
+          unlisten = fn;
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [newProject, openProject, persist]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -354,6 +586,16 @@ export default function App() {
         return;
       }
       const key = event.key.toLowerCase();
+      if (key === "n") {
+        event.preventDefault();
+        void newProject();
+        return;
+      }
+      if (key === "o") {
+        event.preventDefault();
+        void openProject();
+        return;
+      }
       if (key === "s") {
         event.preventDefault();
         void persist(false, event.shiftKey);
@@ -374,12 +616,11 @@ export default function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [persist]);
+  }, [newProject, openProject, persist]);
 
   return (
     <div className="app">
       <header className="toolbar">
-        <span className="brand">DBDraw</span>
         <button type="button" onClick={() => void newProject()} disabled={busy}>
           新建
         </button>
@@ -398,23 +639,16 @@ export default function App() {
         <button type="button" onClick={() => setJavaExportOpen(true)} disabled={busy}>
           导出 Java…
         </button>
-        <button
-          type="button"
-          onClick={() => useProjectStore.getState().undo()}
-          disabled={!canUndo}
-        >
+        <button type="button" onClick={() => useProjectStore.getState().undo()} disabled={!canUndo}>
           撤销
         </button>
-        <button
-          type="button"
-          onClick={() => useProjectStore.getState().redo()}
-          disabled={!canRedo}
-        >
+        <button type="button" onClick={() => useProjectStore.getState().redo()} disabled={!canRedo}>
           重做
         </button>
         <span className="spacer" />
-        <span className="path" title={session?.path ?? ""}>
-          {session?.path ?? "未命名"} {dirty ? "•" : ""}
+        <span className="path" title={`${session?.path ?? "未命名"}${dirty ? "（未保存）" : ""}`}>
+          {session?.path ?? "未命名"}
+          {dirty ? " · 未保存" : ""}
         </span>
       </header>
 
@@ -432,20 +666,13 @@ export default function App() {
 
       <Workspace requestConfirm={requestConfirm} />
 
-      <footer className="statusbar">{status}</footer>
+      <footer className="statusbar" role="status" aria-live="polite" title={status}>
+        {status}
+      </footer>
 
-      {errorDialog && (
-        <div className="modal-backdrop" role="presentation">
-          <div className="modal" role="alertdialog" aria-modal="true" aria-label="错误">
-            <p>{errorDialog}</p>
-            <div className="modal-actions">
-              <button type="button" className="primary" onClick={() => setErrorDialog(null)}>
-                确定
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {errorDialog ? (
+        <ErrorDialog message={errorDialog} onClose={() => setErrorDialog(null)} />
+      ) : null}
 
       {exportOpen ? (
         <ExportDialog
@@ -456,7 +683,6 @@ export default function App() {
 
       {javaExportOpen ? (
         <JavaExportDialog
-          requestConfirm={requestConfirm}
           onClose={() => setJavaExportOpen(false)}
           onExported={(path) => setStatus(`已导出 Java 到 ${path}`)}
         />
@@ -464,19 +690,33 @@ export default function App() {
 
       {confirmState && (
         <div className="modal-backdrop" role="presentation">
-          <div ref={modalRef} className="modal" role="alertdialog" aria-modal="true" aria-label="确认">
-            <p>{confirmState.message}</p>
+          <div
+            ref={modalRef}
+            className="modal"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="confirm-dialog-text"
+          >
+            <p id="confirm-dialog-text">{confirmState.message}</p>
             <div className="modal-actions">
               <button type="button" onClick={() => settleConfirm(false)}>
                 {confirmState.cancelLabel}
               </button>
-              <button type="button" className="primary" onClick={() => settleConfirm(true)}>
+              <button
+                type="button"
+                className={confirmState.tone === "danger" ? "danger" : "primary"}
+                onClick={() => settleConfirm(true)}
+              >
                 {confirmState.confirmLabel}
               </button>
             </div>
           </div>
         </div>
       )}
+
+      {choiceState ? <ChoiceDialog state={choiceState} onSettle={settleChoice} /> : null}
+
+      {helpOpen ? <HelpDialog onClose={() => setHelpOpen(false)} /> : null}
     </div>
   );
 }

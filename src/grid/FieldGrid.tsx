@@ -3,12 +3,7 @@ import { Fragment, useRef, useState, type ClipboardEvent } from "react";
 import { getTypeCapability, supportsAutoInc } from "../ddl/types";
 import type { Field, Table } from "../model/types";
 import { useProjectStore } from "../model/store";
-import {
-  addField,
-  patchFieldIfChanged,
-  removeField,
-  setFieldType,
-} from "../model/tableOps";
+import { addField, patchFieldIfChanged, removeField, setFieldType } from "../model/tableOps";
 import { GRID_COLUMNS } from "./columns";
 import { DefaultCell } from "./DefaultCell";
 import type { CellNavigation } from "./EditableText";
@@ -26,6 +21,7 @@ export interface FieldGridProps {
     message: string,
     confirmLabel?: string,
     cancelLabel?: string,
+    tone?: "normal" | "danger",
   ) => Promise<boolean>;
 }
 
@@ -57,15 +53,13 @@ export function FieldGrid({ tableId, requestConfirm }: FieldGridProps) {
     currentProject().tables.find((candidate) => candidate.id === tableId);
 
   const cellElement = (row: number, col: number): HTMLElement | null =>
-    gridRef.current?.querySelector<HTMLElement>(
-      `[data-grid-cell="r${row}c${col}"]`,
-    ) ?? null;
+    gridRef.current?.querySelector<HTMLElement>(`[data-grid-cell="r${row}c${col}"]`) ?? null;
 
   const isUsable = (element: HTMLElement | null): element is HTMLElement =>
     Boolean(
       element &&
-        !(element instanceof HTMLInputElement && element.disabled) &&
-        !(element instanceof HTMLSelectElement && element.disabled),
+      !(element instanceof HTMLInputElement && element.disabled) &&
+      !(element instanceof HTMLSelectElement && element.disabled),
     );
 
   const focusCell = (row: number, col: number) => {
@@ -112,8 +106,7 @@ export function FieldGrid({ tableId, requestConfirm }: FieldGridProps) {
         return;
       }
       if (row < latest.fields.length - 1) {
-        const target =
-          findInColumn(row + 1, col) ?? findForward(row + 1, 0);
+        const target = findInColumn(row + 1, col) ?? findForward(row + 1, 0);
         if (target) {
           focusCell(target.row, target.col);
         }
@@ -130,8 +123,7 @@ export function FieldGrid({ tableId, requestConfirm }: FieldGridProps) {
       }
     },
     tab: () => {
-      const target =
-        findForward(row, col + 1) ?? findForward(row + 1, 0);
+      const target = findForward(row, col + 1) ?? findForward(row + 1, 0);
       if (target) {
         focusCell(target.row, target.col);
       }
@@ -214,8 +206,7 @@ export function FieldGrid({ tableId, requestConfirm }: FieldGridProps) {
     }
 
     const clipboard = event.clipboardData;
-    const text =
-      clipboard?.getData("text/plain") || clipboard?.getData("text") || "";
+    const text = clipboard?.getData("text/plain") || clipboard?.getData("text") || "";
     const row = Number(match[1]);
     const col = Number(match[2]);
 
@@ -244,22 +235,22 @@ export function FieldGrid({ tableId, requestConfirm }: FieldGridProps) {
     const accepted = await requestConfirm(
       `删除第 ${row + 1} 行字段「${field.name}」？该字段的索引列与相关关系会一并删除。`,
       "删除",
+      "取消",
+      "danger",
     );
     if (!accepted) {
       return;
     }
-    useProjectStore
-      .getState()
-      .updateProject((value) => removeField(value, tableId, field.id));
+    useProjectStore.getState().updateProject((value) => removeField(value, tableId, field.id));
   };
 
   const fieldIssues = table.fields.map((field) => validateField(table, field));
   const primaryKeyCount = table.fields.filter((field) => field.pk).length;
   const problems = table.fields.flatMap((_field, row) =>
-    Object.entries(fieldIssues[row] ?? {}).map(
-      ([key, message]) =>
-        `第 ${row + 1} 行 · ${ISSUE_LABELS[key as keyof FieldIssues]}：${message}`,
-    ),
+    Object.entries(fieldIssues[row] ?? {}).map(([key, message]) => ({
+      row,
+      message: `第 ${row + 1} 行 · ${ISSUE_LABELS[key as keyof FieldIssues]}：${message}`,
+    })),
   );
 
   return (
@@ -269,211 +260,217 @@ export function FieldGrid({ tableId, requestConfirm }: FieldGridProps) {
       onPasteCapture={handlePaste}
       onPaste={handlePaste}
     >
-      <table className="field-grid" ref={gridRef} key={pasteVersion}>
-        <colgroup>
-          {GRID_COLUMNS.map((column) => (
-            <col key={column.key} style={{ width: column.width }} />
-          ))}
-        </colgroup>
-        <thead>
-          <tr>
+      <div className="grid-scroll">
+        <table className="field-grid" ref={gridRef} key={pasteVersion}>
+          <colgroup>
             {GRID_COLUMNS.map((column) => (
-              <th key={column.key} scope="col">
-                {column.label}
-              </th>
+              <col key={column.key} style={{ width: column.width }} />
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {table.fields.map((field, row) => {
-            const issues = fieldIssues[row];
-            const invalid = fieldHasIssues(issues);
-            const capability = getTypeCapability(field.type);
-            const rowNavigation = (col: number): CellNavigation => navigationFor(row, col);
+          </colgroup>
+          <thead>
+            <tr>
+              {GRID_COLUMNS.map((column) => (
+                <th key={column.key} scope="col">
+                  {column.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {table.fields.map((field, row) => {
+              const issues = fieldIssues[row];
+              const invalid = fieldHasIssues(issues);
+              const capability = getTypeCapability(field.type);
+              const rowNavigation = (col: number): CellNavigation => navigationFor(row, col);
 
-            return (
-              <Fragment key={field.id}>
-                <tr className={invalid ? "field-row invalid" : "field-row"}>
-                  <td>
-                    <EditableText
-                      value={field.name}
-                      ariaLabel={`第 ${row + 1} 行 名称`}
-                      dataGridCell={`r${row}c0`}
-                      invalid={Boolean(issues.name)}
-                      invalidTitle={issues.name}
-                      validate={(next) =>
-                        validateField(table, { ...field, name: next }).name ?? null
-                      }
-                      onCommit={(next) => commitName(field.id, next)}
-                      navigation={rowNavigation(0)}
-                    />
-                  </td>
-                  <td>
-                    <TypeSelect
-                      value={field.type}
-                      ariaLabel={`第 ${row + 1} 行 类型`}
-                      dataGridCell={`r${row}c1`}
-                      invalid={Boolean(issues.type)}
-                      invalidTitle={issues.type}
-                      onCommit={(next) => commitType(field.id, next)}
-                      navigation={rowNavigation(1)}
-                    />
-                  </td>
-                  <td>
-                    <LengthCell
-                      table={table}
-                      field={field}
-                      row={row}
-                      issues={issues}
-                      navigation={rowNavigation(2)}
-                      onPatch={(patch) => patchField(field.id, patch)}
-                    />
-                  </td>
-                  <td>
-                    <ToggleCell
-                      label={`第 ${row + 1} 行 无符号`}
-                      checked={Boolean(field.unsigned)}
-                      disabled={!capability?.unsigned}
-                      invalid={Boolean(issues.unsigned)}
-                      title={issues.unsigned}
-                      dataGridCell={`r${row}c3`}
-                      onChange={(checked) => patchField(field.id, { unsigned: checked })}
-                    />
-                  </td>
-                  <td>
-                    <ToggleCell
-                      label={`第 ${row + 1} 行 非空`}
-                      checked={field.notNull}
-                      invalid={false}
-                      dataGridCell={`r${row}c4`}
-                      onChange={(checked) => patchField(field.id, { notNull: checked })}
-                    />
-                  </td>
-                  <td>
-                    <ToggleCell
-                      label={`第 ${row + 1} 行 主键`}
-                      checked={field.pk}
-                      invalid={false}
-                      dataGridCell={`r${row}c5`}
-                      onChange={(checked) => patchField(field.id, { pk: checked })}
-                    />
-                  </td>
-                  <td>
-                    <ToggleCell
-                      label={`第 ${row + 1} 行 自增`}
-                      checked={field.autoInc}
-                      disabled={!supportsAutoInc(field.type)}
-                      invalid={Boolean(issues.autoInc)}
-                      title={issues.autoInc}
-                      dataGridCell={`r${row}c6`}
-                      onChange={(checked) =>
-                        patchField(
-                          field.id,
-                          checked ? { autoInc: true, notNull: true } : { autoInc: false },
-                        )
-                      }
-                    />
-                  </td>
-                  <td>
-                    <DefaultCell
-                      table={table}
-                      field={field}
-                      row={row}
-                      issues={issues}
-                      navigation={rowNavigation(7)}
-                      onPatch={(patch) => patchField(field.id, patch)}
-                    />
-                  </td>
-                  <td>
-                    {capability?.enumValues ? (
-                      <button
-                        type="button"
-                        className={`cell-button${issues.enumValues ? " invalid" : ""}`}
-                        aria-label={`第 ${row + 1} 行 ENUM/SET 值`}
-                        title={issues.enumValues ?? "编辑值列表"}
-                        data-grid-cell={`r${row}c8`}
-                        onClick={() =>
-                          setEnumFieldId((current) =>
-                            current === field.id ? null : field.id,
-                          )
+              return (
+                <Fragment key={field.id}>
+                  <tr className={invalid ? "field-row invalid" : "field-row"}>
+                    <td>
+                      <EditableText
+                        value={field.name}
+                        ariaLabel={`第 ${row + 1} 行 名称`}
+                        dataGridCell={`r${row}c0`}
+                        invalid={Boolean(issues.name)}
+                        invalidTitle={issues.name}
+                        validate={(next) =>
+                          validateField(table, { ...field, name: next }).name ?? null
                         }
-                      >
-                        编辑 ({field.enumValues?.length ?? 0})
-                      </button>
-                    ) : (
-                      <span className="cell-placeholder">—</span>
-                    )}
-                  </td>
-                  <td>
-                    <EditableText
-                      value={field.comment ?? ""}
-                      ariaLabel={`第 ${row + 1} 行 注释`}
-                      dataGridCell={`r${row}c9`}
-                      invalid={Boolean(issues.comment)}
-                      invalidTitle={issues.comment}
-                      validate={(next) =>
-                        validateField(table, { ...field, comment: next }).comment ?? null
-                      }
-                      onCommit={(next) => {
-                        const latest = currentTable();
-                        const current = latest?.fields.find(
-                          (candidate) => candidate.id === field.id,
-                        );
-                        if (!latest || !current) {
-                          return null;
-                        }
-                        const nextIssues = validateField(latest, {
-                          ...current,
-                          comment: next,
-                        });
-                        if (nextIssues.comment) {
-                          return nextIssues.comment;
-                        }
-                        patchField(field.id, { comment: next });
-                        return null;
-                      }}
-                      navigation={rowNavigation(9)}
-                    />
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className="row-delete"
-                      aria-label={`删除第 ${row + 1} 行字段`}
-                      title={`删除字段「${field.name}」`}
-                      onClick={() => void deleteField(field, row)}
-                    >
-                      ×
-                    </button>
-                  </td>
-                </tr>
-                {enumFieldId === field.id && (
-                  <tr className="enum-row">
-                    <td colSpan={GRID_COLUMNS.length}>
-                      <EnumEditor
-                        field={field}
-                        onChange={(values) => patchField(field.id, { enumValues: values })}
-                        onClose={() => setEnumFieldId(null)}
+                        onCommit={(next) => commitName(field.id, next)}
+                        navigation={rowNavigation(0)}
                       />
                     </td>
+                    <td>
+                      <TypeSelect
+                        value={field.type}
+                        ariaLabel={`第 ${row + 1} 行 类型`}
+                        dataGridCell={`r${row}c1`}
+                        invalid={Boolean(issues.type)}
+                        invalidTitle={issues.type}
+                        onCommit={(next) => commitType(field.id, next)}
+                        navigation={rowNavigation(1)}
+                      />
+                    </td>
+                    <td>
+                      <LengthCell
+                        table={table}
+                        field={field}
+                        row={row}
+                        issues={issues}
+                        navigation={rowNavigation(2)}
+                        onPatch={(patch) => patchField(field.id, patch)}
+                      />
+                    </td>
+                    <td>
+                      <ToggleCell
+                        label={`第 ${row + 1} 行 无符号`}
+                        checked={Boolean(field.unsigned)}
+                        disabled={!capability?.unsigned}
+                        invalid={Boolean(issues.unsigned)}
+                        title={issues.unsigned}
+                        dataGridCell={`r${row}c3`}
+                        onChange={(checked) => patchField(field.id, { unsigned: checked })}
+                      />
+                    </td>
+                    <td>
+                      <ToggleCell
+                        label={`第 ${row + 1} 行 非空`}
+                        checked={field.notNull}
+                        invalid={false}
+                        dataGridCell={`r${row}c4`}
+                        onChange={(checked) => patchField(field.id, { notNull: checked })}
+                      />
+                    </td>
+                    <td>
+                      <ToggleCell
+                        label={`第 ${row + 1} 行 主键`}
+                        checked={field.pk}
+                        invalid={false}
+                        dataGridCell={`r${row}c5`}
+                        onChange={(checked) => patchField(field.id, { pk: checked })}
+                      />
+                    </td>
+                    <td>
+                      <ToggleCell
+                        label={`第 ${row + 1} 行 自增`}
+                        checked={field.autoInc}
+                        disabled={!supportsAutoInc(field.type)}
+                        invalid={Boolean(issues.autoInc)}
+                        title={issues.autoInc}
+                        dataGridCell={`r${row}c6`}
+                        onChange={(checked) =>
+                          patchField(
+                            field.id,
+                            checked ? { autoInc: true, notNull: true } : { autoInc: false },
+                          )
+                        }
+                      />
+                    </td>
+                    <td>
+                      <DefaultCell
+                        table={table}
+                        field={field}
+                        row={row}
+                        issues={issues}
+                        navigation={rowNavigation(7)}
+                        onPatch={(patch) => patchField(field.id, patch)}
+                      />
+                    </td>
+                    <td>
+                      {capability?.enumValues ? (
+                        <button
+                          type="button"
+                          className={`cell-button${issues.enumValues ? " invalid" : ""}`}
+                          aria-label={`第 ${row + 1} 行 ENUM/SET 值`}
+                          title={issues.enumValues ?? "编辑值列表"}
+                          data-grid-cell={`r${row}c8`}
+                          onClick={() =>
+                            setEnumFieldId((current) => (current === field.id ? null : field.id))
+                          }
+                        >
+                          编辑 ({field.enumValues?.length ?? 0})
+                        </button>
+                      ) : (
+                        <span className="cell-placeholder">—</span>
+                      )}
+                    </td>
+                    <td>
+                      <EditableText
+                        value={field.comment ?? ""}
+                        ariaLabel={`第 ${row + 1} 行 注释`}
+                        dataGridCell={`r${row}c9`}
+                        invalid={Boolean(issues.comment)}
+                        invalidTitle={issues.comment}
+                        validate={(next) =>
+                          validateField(table, { ...field, comment: next }).comment ?? null
+                        }
+                        onCommit={(next) => {
+                          const latest = currentTable();
+                          const current = latest?.fields.find(
+                            (candidate) => candidate.id === field.id,
+                          );
+                          if (!latest || !current) {
+                            return null;
+                          }
+                          const nextIssues = validateField(latest, {
+                            ...current,
+                            comment: next,
+                          });
+                          if (nextIssues.comment) {
+                            return nextIssues.comment;
+                          }
+                          patchField(field.id, { comment: next });
+                          return null;
+                        }}
+                        navigation={rowNavigation(9)}
+                      />
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="row-delete"
+                        aria-label={`删除第 ${row + 1} 行字段`}
+                        title={`删除字段「${field.name}」`}
+                        onClick={() => void deleteField(field, row)}
+                      >
+                        ×
+                      </button>
+                    </td>
                   </tr>
-                )}
-              </Fragment>
-            );
-          })}
-        </tbody>
-      </table>
+                  {enumFieldId === field.id && (
+                    <tr className="enum-row">
+                      <td colSpan={GRID_COLUMNS.length}>
+                        <EnumEditor
+                          field={field}
+                          onChange={(values) => patchField(field.id, { enumValues: values })}
+                          onClose={() => setEnumFieldId(null)}
+                        />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
 
-      {table.fields.length === 0 && (
-        <p className="hint">还没有字段，先添加一个字段。</p>
-      )}
+      {table.fields.length === 0 && <p className="hint">还没有字段，先添加一个字段。</p>}
 
       {problems.length > 0 && (
-        <div className="validation-summary" role="status" aria-label="校验问题">
+        <div className="validation-summary" role="status" aria-label="校验问题" tabIndex={-1}>
           <strong>校验未通过</strong>
           <ul>
             {problems.map((problem, index) => (
-              <li key={`${problem}-${index}`}>{problem}</li>
+              <li key={`${problem.message}-${index}`}>
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => focusCell(problem.row, 0)}
+                >
+                  {problem.message}
+                </button>
+              </li>
             ))}
           </ul>
         </div>
@@ -483,16 +480,18 @@ export function FieldGrid({ tableId, requestConfirm }: FieldGridProps) {
         <button
           type="button"
           onClick={() => {
+            const row = currentTable()?.fields.length ?? 0;
             const result = addField(currentProject(), tableId);
             if (result.field) {
               useProjectStore.getState().updateProject(() => result.project);
+              focusCell(row, 0);
             }
           }}
         >
           + 添加字段
         </button>
         {primaryKeyCount > 1 && (
-          <span className="muted">复合主键：{primaryKeyCount} 列（允许，Step 3 拖关系时会拦截）</span>
+          <span className="muted">复合主键：{primaryKeyCount} 列；建关系要求父表使用单列主键</span>
         )}
       </div>
     </section>
@@ -519,10 +518,7 @@ function ToggleCell({
   onChange,
 }: ToggleCellProps) {
   return (
-    <label
-      className={`toggle-cell${invalid ? " invalid" : ""}`}
-      title={title ?? label}
-    >
+    <label className={`toggle-cell${invalid ? " invalid" : ""}`} title={title ?? label}>
       <input
         type="checkbox"
         aria-label={label}

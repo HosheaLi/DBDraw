@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -9,7 +9,9 @@ import { JavaExportDialog } from "./JavaExportDialog";
 
 const { pickJavaDir, javaExportConflicts, exportJava } = vi.hoisted(() => ({
   pickJavaDir: vi.fn(async () => ({ token: "tok", path: "/tmp/out" })),
-  javaExportConflicts: vi.fn(async (_token: string, _path: string, _names: string[]) => [] as string[]),
+  javaExportConflicts: vi.fn(
+    async (_token: string, _path: string, _names: string[]) => [] as string[],
+  ),
   exportJava: vi.fn(
     async (
       _token: string,
@@ -31,7 +33,10 @@ function seed(): Project {
     ...createTable({ name: "users" }),
     id: "t-users",
     fields: [
-      { ...createField({ name: "id", type: "INT", pk: true, notNull: true, autoInc: true }), id: "f-id" },
+      {
+        ...createField({ name: "id", type: "INT", pk: true, notNull: true, autoInc: true }),
+        id: "f-id",
+      },
       { ...createField({ name: "name", type: "VARCHAR" }), id: "f-name", len: 64 },
     ],
   };
@@ -56,22 +61,14 @@ describe("导出 Java 浮层", () => {
     const onExported = vi.fn();
     const onClose = vi.fn();
     const user = userEvent.setup();
-    render(
-      <JavaExportDialog
-        onClose={onClose}
-        onExported={onExported}
-        requestConfirm={vi.fn(async () => true)}
-      />,
-    );
+    render(<JavaExportDialog onClose={onClose} onExported={onExported} />);
 
     expect(screen.getByText(/1 个类/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /选择目录并导出/ }));
 
     await waitFor(() => expect(onExported).toHaveBeenCalled());
     expect(pickJavaDir).toHaveBeenCalled();
-    expect(javaExportConflicts).toHaveBeenCalledWith("tok", "com/example/dbdraw", [
-      "Users.java",
-    ]);
+    expect(javaExportConflicts).toHaveBeenCalledWith("tok", "com/example/dbdraw", ["Users.java"]);
     const [token, path, files, overwrite] = exportJava.mock.calls[0];
     expect(token).toBe("tok");
     expect(path).toBe("com/example/dbdraw");
@@ -85,13 +82,7 @@ describe("导出 Java 浮层", () => {
   it("JPA 模板生成注解；Lombok 选项仅 plain 可用", async () => {
     seed();
     const user = userEvent.setup();
-    render(
-      <JavaExportDialog
-        onClose={() => undefined}
-        onExported={() => undefined}
-        requestConfirm={vi.fn(async () => true)}
-      />,
-    );
+    render(<JavaExportDialog onClose={() => undefined} onExported={() => undefined} />);
 
     await user.selectOptions(screen.getByLabelText("模板"), "jpa");
     expect((screen.getByLabelText(/Lombok/) as HTMLInputElement).disabled).toBe(true);
@@ -104,21 +95,13 @@ describe("导出 Java 浮层", () => {
   it("同名文件先确认，取消则不写", async () => {
     seed();
     javaExportConflicts.mockResolvedValueOnce(["Users.java"]);
-    const requestConfirm = vi.fn(
-      async (_message: string, _confirmLabel?: string, _cancelLabel?: string) => false,
-    );
     const user = userEvent.setup();
-    render(
-      <JavaExportDialog
-        onClose={() => undefined}
-        onExported={() => undefined}
-        requestConfirm={requestConfirm}
-      />,
-    );
+    render(<JavaExportDialog onClose={() => undefined} onExported={() => undefined} />);
 
     await user.click(screen.getByRole("button", { name: /选择目录并导出/ }));
-    await waitFor(() => expect(requestConfirm).toHaveBeenCalled());
-    expect(requestConfirm.mock.calls[0][0]).toContain("同名文件");
+    const confirm = await screen.findByRole("alertdialog", { name: "覆盖确认" });
+    expect(confirm.textContent).toContain("同名文件");
+    await user.click(within(confirm).getByRole("button", { name: "取消" }));
     expect(exportJava).not.toHaveBeenCalled();
   });
 
@@ -135,15 +118,11 @@ describe("导出 Java 浮层", () => {
     );
     exportJava.mockImplementationOnce(exportWithConflict);
     const user = userEvent.setup();
-    render(
-      <JavaExportDialog
-        onClose={() => undefined}
-        onExported={() => undefined}
-        requestConfirm={vi.fn(async () => true)}
-      />,
-    );
+    render(<JavaExportDialog onClose={() => undefined} onExported={() => undefined} />);
 
     await user.click(screen.getByRole("button", { name: /选择目录并导出/ }));
+    const confirm = await screen.findByRole("alertdialog", { name: "覆盖确认" });
+    await user.click(within(confirm).getByRole("button", { name: "覆盖并导出" }));
     await waitFor(() => expect(exportWithConflict).toHaveBeenCalled());
     expect(exportWithConflict.mock.calls[0][3]).toBe(true);
   });
@@ -151,13 +130,7 @@ describe("导出 Java 浮层", () => {
   it("非法包名禁用导出并显示原因", async () => {
     seed();
     const user = userEvent.setup();
-    render(
-      <JavaExportDialog
-        onClose={() => undefined}
-        onExported={() => undefined}
-        requestConfirm={vi.fn(async () => true)}
-      />,
-    );
+    render(<JavaExportDialog onClose={() => undefined} onExported={() => undefined} />);
 
     const packageInput = screen.getByLabelText("包名");
     await user.clear(packageInput);

@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { getTypeCapability } from "../ddl/types";
 import type { DefaultKind, Field, Table } from "../model/types";
@@ -20,22 +20,17 @@ export interface DefaultCellProps {
   onPatch: (patch: Partial<Omit<Field, "id">>) => void;
 }
 
-export function DefaultCell({
-  table,
-  field,
-  row,
-  issues,
-  navigation,
-  onPatch,
-}: DefaultCellProps) {
+export function DefaultCell({ table, field, row, issues, navigation, onPatch }: DefaultCellProps) {
   const capability = getTypeCapability(field.type);
   const kinds = capability?.defaultKinds ?? [];
   const [draft, setDraft] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const composingRef = useRef(false);
+  const errorId = useId();
 
   const disabled = kinds.length === 0;
-  const shown = draft ?? (field.default === undefined || field.default === null ? "" : String(field.default));
+  const shown =
+    draft ?? (field.default === undefined || field.default === null ? "" : String(field.default));
   const error = localError ?? issues.default ?? null;
 
   const checkDraft = (text: string): string | null => {
@@ -89,6 +84,8 @@ export function DefaultCell({
         value={disabled ? "" : shown}
         aria-label={`第 ${row + 1} 行 默认值`}
         aria-invalid={error ? true : undefined}
+        aria-errormessage={error ? errorId : undefined}
+        aria-describedby={error ? errorId : undefined}
         title={error ?? (disabled ? "该类型不允许默认值" : "默认值")}
         placeholder={disabled ? "不允许" : "默认值"}
         disabled={disabled}
@@ -108,6 +105,11 @@ export function DefaultCell({
           composingRef.current = false;
         }}
       />
+      {error ? (
+        <span id={errorId} className="sr-only">
+          {error}
+        </span>
+      ) : null}
       <select
         className="kind-select"
         aria-label={`第 ${row + 1} 行 默认值类型`}

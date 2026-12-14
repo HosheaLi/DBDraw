@@ -11,6 +11,7 @@ import { useCanvasUiStore } from "./uiStore";
 
 export function TableNode({ id, data }: NodeProps<TableFlowNode>) {
   const toggleCollapsed = useCanvasUiStore((state) => state.toggleCollapsed);
+  const selectTable = useCanvasUiStore((state) => state.selectTable);
   const { table, collapsed, selected, fkFieldIds } = data;
   const foreignKeys = new Set(fkFieldIds);
 
@@ -18,6 +19,18 @@ export function TableNode({ id, data }: NodeProps<TableFlowNode>) {
     <div
       className={`table-node${selected ? " selected" : ""}${collapsed ? " collapsed" : ""}`}
       data-testid={`table-node-${table.id}`}
+      role="group"
+      tabIndex={0}
+      aria-label={`表 ${table.name}，按 Enter 选中`}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) {
+          return;
+        }
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          selectTable(id);
+        }
+      }}
     >
       <div className="table-node-head" title={table.comment || undefined}>
         <span className="table-node-name">{table.name}</span>

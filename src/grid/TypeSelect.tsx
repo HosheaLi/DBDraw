@@ -24,6 +24,7 @@ export function TypeSelect({
   navigation,
 }: TypeSelectProps) {
   const listId = useId();
+  const errorId = useId();
   const [draft, setDraft] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
   const [open, setOpen] = useState(false);
@@ -32,10 +33,8 @@ export function TypeSelect({
   const composingRef = useRef(false);
 
   const shown = draft ?? value;
-  const filtered = TYPE_NAMES.filter((type) =>
-    type.includes(filter.trim().toUpperCase()),
-  );
-  const error = localError ?? (invalid ? invalidTitle ?? "类型无效" : null);
+  const filtered = TYPE_NAMES.filter((type) => type.includes(filter.trim().toUpperCase()));
+  const error = localError ?? (invalid ? (invalidTitle ?? "类型无效") : null);
 
   const commitType = (raw: string): boolean => {
     const next = raw.trim().toUpperCase();
@@ -120,6 +119,8 @@ export function TypeSelect({
           open && filtered[active] ? `${listId}-${filtered[active]}` : undefined
         }
         aria-invalid={error ? true : undefined}
+        aria-errormessage={error ? errorId : undefined}
+        aria-describedby={error ? errorId : undefined}
         title={error ?? undefined}
         className={`cell-input${error ? " invalid" : ""}`}
         value={shown}
@@ -150,6 +151,11 @@ export function TypeSelect({
           composingRef.current = false;
         }}
       />
+      {error ? (
+        <span id={errorId} className="sr-only">
+          {error}
+        </span>
+      ) : null}
       {open && filtered.length > 0 && (
         <ul className="type-options" role="listbox" id={listId}>
           {filtered.map((type, index) => (

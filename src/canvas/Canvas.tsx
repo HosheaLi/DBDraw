@@ -19,29 +19,20 @@ import {
 import "@xyflow/react/dist/style.css";
 
 import { applyLayout, layoutProject } from "../layout/layout";
-import { isEditableTarget } from "../lib/dom";
-import {
-  defaultMiddleTableInput,
-  type MiddleTableInput,
-} from "../model/middleTable";
+import { isEditableTarget, prefersReducedMotion } from "../lib/dom";
+import { defaultMiddleTableInput, type MiddleTableInput } from "../model/middleTable";
 import { addRelation, describeRelationError } from "../model/relations";
 import { useProjectStore } from "../model/store";
 import { addTable, patchTable } from "../model/tableOps";
 import { useCanvasUiStore } from "./uiStore";
-import {
-  buildRelationEdges,
-  buildTableNodes,
-  type TableFlowNode,
-} from "./nodes";
+import { buildRelationEdges, buildTableNodes, type TableFlowNode } from "./nodes";
 import { MiddleTableDialog } from "./MiddleTableDialog";
 import { TableNode } from "./TableNode";
 import { TableSearch } from "./TableSearch";
 
 const nodeTypes: NodeTypes = { table: TableNode };
 
-function pointerClientPosition(
-  event: MouseEvent | TouchEvent,
-): { x: number; y: number } | null {
+function pointerClientPosition(event: MouseEvent | TouchEvent): { x: number; y: number } | null {
   if ("touches" in event) {
     const touch = event.changedTouches[0];
     return touch ? { x: touch.clientX, y: touch.clientY } : null;
@@ -72,14 +63,10 @@ function CanvasInner() {
   const sessionToken = useProjectStore((state) => state.session?.token ?? null);
 
   const [searchOpen, setSearchOpen] = useState(false);
-  const [middlePick, setMiddlePick] = useState<{ leftTableId: string | null } | null>(
-    null,
-  );
+  const [middlePick, setMiddlePick] = useState<{ leftTableId: string | null } | null>(null);
   const [middleInput, setMiddleInput] = useState<MiddleTableInput | null>(null);
   const [fps, setFps] = useState<number | null>(null);
-  const [livePositions, setLivePositions] = useState<
-    Record<string, { x: number; y: number }>
-  >({});
+  const [livePositions, setLivePositions] = useState<Record<string, { x: number; y: number }>>({});
   const wrapperRef = useRef<HTMLDivElement>(null);
   const fpsRef = useRef({ frames: 0, start: 0, raf: 0 });
   const { screenToFlowPosition, setCenter, getNodes, fitView } = useReactFlow<TableFlowNode>();
@@ -165,11 +152,7 @@ function CanvasInner() {
           continue;
         }
         const previous = next[change.id];
-        if (
-          !previous ||
-          previous.x !== change.position.x ||
-          previous.y !== change.position.y
-        ) {
+        if (!previous || previous.x !== change.position.x || previous.y !== change.position.y) {
           next[change.id] = change.position;
           changed = true;
         }
@@ -199,9 +182,7 @@ function CanvasInner() {
     const x = Math.round(node.position.x);
     const y = Math.round(node.position.y);
     if (table && (table.x !== x || table.y !== y)) {
-      useProjectStore
-        .getState()
-        .updateProject((current) => patchTable(current, node.id, { x, y }));
+      useProjectStore.getState().updateProject((current) => patchTable(current, node.id, { x, y }));
     }
     setLivePositions((current) => {
       if (!(node.id in current)) {
@@ -265,6 +246,7 @@ function CanvasInner() {
     const created = next.tables[next.tables.length - 1];
     if (created) {
       selectTable(created.id);
+      window.dispatchEvent(new CustomEvent("dbdraw:focus-table-name"));
     }
   }, [screenToFlowPosition, selectTable]);
 
@@ -278,7 +260,7 @@ function CanvasInner() {
       const height = node.measured?.height ?? 120;
       void setCenter(node.position.x + width / 2, node.position.y + height / 2, {
         zoom: 1,
-        duration: 300,
+        duration: prefersReducedMotion() ? 0 : 300,
       });
       selectTable(tableId);
     },
@@ -310,6 +292,14 @@ function CanvasInner() {
   }, [focusRequest]);
 
   useEffect(() => {
+    const fit = () => {
+      void fitView({ padding: 0.2, duration: prefersReducedMotion() ? 0 : 300 });
+    };
+    window.addEventListener("dbdraw:fit", fit);
+    return () => window.removeEventListener("dbdraw:fit", fit);
+  }, [fitView]);
+
+  useEffect(() => {
     if (!middlePick) {
       return;
     }
@@ -334,7 +324,7 @@ function CanvasInner() {
     );
     setNotice(null);
     window.setTimeout(() => {
-      void fitView({ padding: 0.2, duration: 300 });
+      void fitView({ padding: 0.2, duration: prefersReducedMotion() ? 0 : 300 });
     }, 0);
   }, [fitView, setNotice]);
 
@@ -398,7 +388,7 @@ function CanvasInner() {
           <button
             type="button"
             onClick={() => {
-              void fitView({ padding: 0.2, duration: 300 });
+              void fitView({ padding: 0.2, duration: prefersReducedMotion() ? 0 : 300 });
             }}
           >
             适配窗口
@@ -406,8 +396,8 @@ function CanvasInner() {
           <button type="button" onClick={startMiddleTable}>
             中间表…
           </button>
-          <button type="button" onClick={() => setSearchOpen(true)}>
-            查找 ⌘F
+          <button type="button" aria-keyshortcuts="Meta+F" onClick={() => setSearchOpen(true)}>
+            查找…<span className="shortcut">⌘F</span>
           </button>
         </Panel>
       </ReactFlow>
@@ -431,10 +421,7 @@ function CanvasInner() {
       ) : null}
 
       {middleInput ? (
-        <MiddleTableDialog
-          initialInput={middleInput}
-          onClose={() => setMiddleInput(null)}
-        />
+        <MiddleTableDialog initialInput={middleInput} onClose={() => setMiddleInput(null)} />
       ) : null}
     </div>
   );

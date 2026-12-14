@@ -10,3 +10,19 @@ export function isEditableTarget(target: EventTarget | null): boolean {
   const tag = element.tagName.toUpperCase();
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
 }
+
+/** 保存/关闭前把当前单元格草稿同步提交，避免保存到旧值。 */
+export function flushActiveEditable(): void {
+  const active = document.activeElement as HTMLElement | null;
+  if (active && isEditableTarget(active)) {
+    active.blur();
+  }
+}
+
+export function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}

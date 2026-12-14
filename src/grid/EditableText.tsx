@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 
 export interface CellNavigation {
   enter: () => void;
@@ -41,6 +41,7 @@ export function EditableText({
   const [draft, setDraft] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const composingRef = useRef(false);
+  const errorId = useId();
 
   const shown = draft ?? value;
 
@@ -95,33 +96,42 @@ export function EditableText({
     }
   };
 
-  const error = localError ?? (invalid ? invalidTitle ?? "输入无效" : null);
+  const error = localError ?? (invalid ? (invalidTitle ?? "输入无效") : null);
 
   return (
-    <input
-      type="text"
-      className={["cell-input", error ? "invalid" : "", className ?? ""].join(" ").trim()}
-      value={shown}
-      aria-label={ariaLabel}
-      aria-invalid={error ? true : undefined}
-      title={error ?? undefined}
-      placeholder={placeholder}
-      inputMode={inputMode}
-      data-grid-cell={dataGridCell}
-      onChange={(event) => {
-        setDraft(event.target.value);
-        setLocalError(validate ? validate(event.target.value) : null);
-      }}
-      onKeyDown={onKeyDown}
-      onBlur={() => {
-        commit();
-      }}
-      onCompositionStart={() => {
-        composingRef.current = true;
-      }}
-      onCompositionEnd={() => {
-        composingRef.current = false;
-      }}
-    />
+    <>
+      <input
+        type="text"
+        className={["cell-input", error ? "invalid" : "", className ?? ""].join(" ").trim()}
+        value={shown}
+        aria-label={ariaLabel}
+        aria-invalid={error ? true : undefined}
+        aria-errormessage={error ? errorId : undefined}
+        aria-describedby={error ? errorId : undefined}
+        title={error ?? undefined}
+        placeholder={placeholder}
+        inputMode={inputMode}
+        data-grid-cell={dataGridCell}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          setLocalError(validate ? validate(event.target.value) : null);
+        }}
+        onKeyDown={onKeyDown}
+        onBlur={() => {
+          commit();
+        }}
+        onCompositionStart={() => {
+          composingRef.current = true;
+        }}
+        onCompositionEnd={() => {
+          composingRef.current = false;
+        }}
+      />
+      {error ? (
+        <span id={errorId} className="sr-only">
+          {error}
+        </span>
+      ) : null}
+    </>
   );
 }

@@ -15,8 +15,8 @@
         "title": "DBDraw",
         "width": 1280,
         "height": 800,
-        "minWidth": 800,
-        "minHeight": 600
+        "minWidth": 1040,
+        "minHeight": 640
       }
     ],
     "security": {

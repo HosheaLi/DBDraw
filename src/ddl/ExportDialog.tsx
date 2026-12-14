@@ -1,13 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { backend, backendErrorMessage, isBackendError } from "../lib/backend";
+import { useDialogFocus } from "../lib/dialog";
 import { useCanvasUiStore } from "../canvas/uiStore";
 import { useProjectStore } from "../model/store";
-import {
-  buildDdl,
-  selectExportScope,
-  type ExportScope,
-} from "./ddl";
+import { buildDdl, selectExportScope, type ExportScope } from "./ddl";
 import { DdlError } from "./sql";
 
 export interface ExportDialogProps {
@@ -26,17 +23,7 @@ export function ExportDialog({ onClose, onExported }: ExportDialogProps) {
   const [includeDrop, setIncludeDrop] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  const dialogRef = useDialogFocus<HTMLDivElement>(onClose);
 
   const selectedTable = project.tables.find((table) => table.id === selectedTableId);
 
@@ -66,8 +53,7 @@ export function ExportDialog({ onClose, onExported }: ExportDialogProps) {
     } catch (error) {
       return {
         sql: "",
-        error:
-          error instanceof DdlError ? error.issues.join("\n") : backendErrorMessage(error),
+        error: error instanceof DdlError ? error.issues.join("\n") : backendErrorMessage(error),
       };
     }
   }, [scope, targetDatabase, includeDrop]);
@@ -99,12 +85,14 @@ export function ExportDialog({ onClose, onExported }: ExportDialogProps) {
   return (
     <div className="modal-backdrop" role="presentation">
       <div
+        ref={dialogRef}
         className="modal export-modal"
         role="dialog"
         aria-modal="true"
-        aria-label="导出 SQL"
+        aria-labelledby="export-sql-title"
+        tabIndex={-1}
       >
-        <h2>导出 MySQL 9 DDL</h2>
+        <h2 id="export-sql-title">导出 MySQL 9 DDL</h2>
 
         <div className="export-grid">
           <label>

@@ -2,7 +2,7 @@ mod session;
 
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem, Submenu},
-    Manager,
+    Emitter, Manager,
 };
 
 fn install_menu(app: &tauri::App) -> tauri::Result<()> {
@@ -23,6 +23,29 @@ fn install_menu(app: &tauri::App) -> tauri::Result<()> {
             &quit,
         ],
     )?;
+    let new_item = MenuItem::with_id(app, "new", "新建项目", true, Some("CmdOrCtrl+N"))?;
+    let open_item = MenuItem::with_id(app, "open", "打开…", true, Some("CmdOrCtrl+O"))?;
+    let save_item = MenuItem::with_id(app, "save", "保存", true, Some("CmdOrCtrl+S"))?;
+    let save_as_item =
+        MenuItem::with_id(app, "save-as", "另存为…", true, Some("CmdOrCtrl+Shift+S"))?;
+    let export_sql_item = MenuItem::with_id(app, "export-sql", "导出 SQL…", true, None::<&str>)?;
+    let export_java_item =
+        MenuItem::with_id(app, "export-java", "导出 Java…", true, None::<&str>)?;
+    let file_menu = Submenu::with_items(
+        app,
+        "文件",
+        true,
+        &[
+            &new_item,
+            &open_item,
+            &PredefinedMenuItem::separator(app)?,
+            &save_item,
+            &save_as_item,
+            &PredefinedMenuItem::separator(app)?,
+            &export_sql_item,
+            &export_java_item,
+        ],
+    )?;
     let edit_menu = Submenu::with_items(
         app,
         "编辑",
@@ -37,6 +60,8 @@ fn install_menu(app: &tauri::App) -> tauri::Result<()> {
             &PredefinedMenuItem::select_all(app, None)?,
         ],
     )?;
+    let fit_item = MenuItem::with_id(app, "fit", "适配窗口", true, None::<&str>)?;
+    let view_menu = Submenu::with_items(app, "视图", true, &[&fit_item])?;
     let window_menu = Submenu::with_items(
         app,
         "窗口",
@@ -46,8 +71,13 @@ fn install_menu(app: &tauri::App) -> tauri::Result<()> {
             &PredefinedMenuItem::close_window(app, None)?,
         ],
     )?;
+    let help_item = MenuItem::with_id(app, "help", "键盘快捷键", true, None::<&str>)?;
+    let help_menu = Submenu::with_items(app, "帮助", true, &[&help_item])?;
 
-    let menu = Menu::with_items(app, &[&app_menu, &edit_menu, &window_menu])?;
+    let menu = Menu::with_items(
+        app,
+        &[&app_menu, &file_menu, &edit_menu, &view_menu, &window_menu, &help_menu],
+    )?;
     app.set_menu(menu)?;
     Ok(())
 }
@@ -83,8 +113,16 @@ pub fn run() {
             session::confirm_quit,
         ])
         .on_menu_event(|app, event| {
-            if event.id().0 == "quit" {
+            let id = event.id().0.as_str();
+            if id == "quit" {
                 session::handle_menu_quit(app);
+                return;
+            }
+            if matches!(
+                id,
+                "new" | "open" | "save" | "save-as" | "export-sql" | "export-java" | "fit" | "help"
+            ) {
+                let _ = app.emit("menu-command", id);
             }
         })
         .on_window_event(|window, event| {

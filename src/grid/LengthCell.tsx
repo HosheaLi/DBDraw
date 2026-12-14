@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { getTypeCapability } from "../ddl/types";
 import type { Field, Table } from "../model/types";
@@ -23,14 +23,7 @@ export interface LengthCellProps {
 }
 
 /** 长度/精度单元格：按类型能力矩阵显示 1 个或 2 个输入。 */
-export function LengthCell({
-  table,
-  field,
-  row,
-  issues,
-  navigation,
-  onPatch,
-}: LengthCellProps) {
+export function LengthCell({ table, field, row, issues, navigation, onPatch }: LengthCellProps) {
   const capability = getTypeCapability(field.type);
   const rule = capability?.length;
   const [lenDraft, setLenDraft] = useState<string | null>(null);
@@ -38,14 +31,14 @@ export function LengthCell({
   const [lenError, setLenError] = useState<string | null>(null);
   const [scaleError, setScaleError] = useState<string | null>(null);
   const composingRef = useRef(false);
+  const errorId = useId();
 
   if (!rule || rule.kind === "none") {
     return <span className="cell-placeholder">—</span>;
   }
 
   const shownLen = lenDraft ?? (field.len === undefined ? "" : String(field.len));
-  const shownScale =
-    scaleDraft ?? (field.scale === undefined ? "" : String(field.scale));
+  const shownScale = scaleDraft ?? (field.scale === undefined ? "" : String(field.scale));
 
   const checkDraft = (
     lenText: string,
@@ -131,6 +124,12 @@ export function LengthCell({
 
   const lenInvalid = Boolean(lenError ?? issues.len);
   const scaleInvalid = Boolean(scaleError ?? issues.scale);
+  const errorText = [
+    lenInvalid ? (lenError ?? issues.len) : null,
+    scaleInvalid ? (scaleError ?? issues.scale) : null,
+  ]
+    .filter(Boolean)
+    .join("；");
 
   if (rule.kind === "precision") {
     return (
@@ -140,6 +139,8 @@ export function LengthCell({
           className={`cell-input numeric${lenInvalid ? " invalid" : ""}`}
           aria-label={`第 ${row + 1} 行 精度`}
           aria-invalid={lenInvalid ? true : undefined}
+          aria-errormessage={lenInvalid ? errorId : undefined}
+          aria-describedby={lenInvalid ? errorId : undefined}
           title={lenError ?? issues.len ?? "DECIMAL 精度 1..65"}
           placeholder="精度"
           value={shownLen}
@@ -154,6 +155,8 @@ export function LengthCell({
           className={`cell-input numeric${scaleInvalid ? " invalid" : ""}`}
           aria-label={`第 ${row + 1} 行 小数位`}
           aria-invalid={scaleInvalid ? true : undefined}
+          aria-errormessage={scaleInvalid ? errorId : undefined}
+          aria-describedby={scaleInvalid ? errorId : undefined}
           title={scaleError ?? issues.scale ?? "DECIMAL 小数位 0..30"}
           placeholder="小数位"
           value={shownScale}
@@ -162,6 +165,11 @@ export function LengthCell({
             checkDraft(shownLen, event.target.value);
           }}
         />
+        {errorText ? (
+          <span id={errorId} className="sr-only">
+            {errorText}
+          </span>
+        ) : null}
       </div>
     );
   }
@@ -170,19 +178,28 @@ export function LengthCell({
     rule.kind === "fsp" ? "小数秒 0-6" : rule.kind === "bit" ? "位数 1-64" : "长度";
 
   return (
-    <input
-      {...sharedProps}
-      className={`cell-input numeric${lenInvalid ? " invalid" : ""}`}
-      aria-label={`第 ${row + 1} 行 长度`}
-      aria-invalid={lenInvalid ? true : undefined}
-      title={lenError ?? issues.len ?? placeholder}
-      placeholder={placeholder}
-      value={shownLen}
-      data-grid-cell={`r${row}c2`}
-      onChange={(event) => {
-        setLenDraft(event.target.value);
-        checkDraft(event.target.value, undefined);
-      }}
-    />
+    <>
+      <input
+        {...sharedProps}
+        className={`cell-input numeric${lenInvalid ? " invalid" : ""}`}
+        aria-label={`第 ${row + 1} 行 长度`}
+        aria-invalid={lenInvalid ? true : undefined}
+        aria-errormessage={lenInvalid ? errorId : undefined}
+        aria-describedby={lenInvalid ? errorId : undefined}
+        title={lenError ?? issues.len ?? placeholder}
+        placeholder={placeholder}
+        value={shownLen}
+        data-grid-cell={`r${row}c2`}
+        onChange={(event) => {
+          setLenDraft(event.target.value);
+          checkDraft(event.target.value, undefined);
+        }}
+      />
+      {errorText ? (
+        <span id={errorId} className="sr-only">
+          {errorText}
+        </span>
+      ) : null}
+    </>
   );
 }

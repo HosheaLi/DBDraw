@@ -69,7 +69,7 @@ export function EnumEditor({ field, onChange, onClose }: EnumEditorProps) {
         <button type="button" onClick={onClose}>
           取消
         </button>
-        <button type="button" className="primary" onClick={save}>
+        <button type="button" className="btn-primary" onClick={save}>
           保存
         </button>
       </div>

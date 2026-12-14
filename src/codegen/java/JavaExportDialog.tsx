@@ -1,17 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { backend, backendErrorMessage, isBackendError } from "../../lib/backend";
+import { useDialogFocus } from "../../lib/dialog";
 import { useProjectStore } from "../../model/store";
 import { generateJava, JavaCodegenError, type JavaTemplate } from "./generate";
 
 export interface JavaExportDialogProps {
   onClose(): void;
   onExported(path: string): void;
-  requestConfirm: (
-    message: string,
-    confirmLabel?: string,
-    cancelLabel?: string,
-  ) => Promise<boolean>;
+}
+
+interface PendingExport {
+  token: string;
+  packagePath: string;
+  files: { fileName: string; content: string }[];
+  conflicts: string[];
 }
 
 const TEMPLATES: { value: JavaTemplate; label: string }[] = [
@@ -20,28 +23,15 @@ const TEMPLATES: { value: JavaTemplate; label: string }[] = [
   { value: "mybatis-plus", label: "MyBatis-Plus" },
 ];
 
-export function JavaExportDialog({
-  onClose,
-  onExported,
-  requestConfirm,
-}: JavaExportDialogProps) {
+export function JavaExportDialog({ onClose, onExported }: JavaExportDialogProps) {
   const project = useProjectStore((state) => state.project);
   const [template, setTemplate] = useState<JavaTemplate>("plain");
   const [lombok, setLombok] = useState(false);
   const [packageName, setPackageName] = useState("com.example.dbdraw");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  const [pending, setPending] = useState<PendingExport | null>(null);
+  const dialogRef = useDialogFocus<HTMLDivElement>(onClose);
 
   const generated = useMemo(() => {
     try {
@@ -55,14 +45,38 @@ export function JavaExportDialog({
       return {
         files: [],
         error:
-          error instanceof JavaCodegenError
-            ? error.issues.join("\n")
-            : backendErrorMessage(error),
+          error instanceof JavaCodegenError ? error.issues.join("\n") : backendErrorMessage(error),
       };
     }
   }, [project, template, lombok, packageName]);
 
   const packagePath = packageName.split(".").join("/");
+
+  const runExport = async (
+    token: string,
+    targetPackage: string,
+    files: { fileName: string; content: string }[],
+    overwrite: boolean,
+  ) => {
+    setBusy(true);
+    setFailure(null);
+    try {
+      const result = await backend.exportJava(token, targetPackage, files, overwrite);
+      if (!result.written) {
+        setFailure("导出未写入：目标文件冲突，请重试");
+        return;
+      }
+      onExported(result.path);
+      onClose();
+    } catch (error) {
+      if (isBackendError(error) && error.code === "cancelled") {
+        return;
+      }
+      setFailure(backendErrorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const exportNow = async () => {
     if (generated.error !== null || generated.files.length === 0) {
@@ -81,31 +95,17 @@ export function JavaExportDialog({
         packagePath,
         files.map((file) => file.fileName),
       );
-      let overwrite = false;
       if (conflicts.length > 0) {
-        overwrite = await requestConfirm(
-          `目标目录已有 ${conflicts.length} 个同名文件（${conflicts
-            .slice(0, 5)
-            .join("、")}${conflicts.length > 5 ? "…" : ""}），覆盖？`,
-          "覆盖",
-        );
-        if (!overwrite) {
-          return;
-        }
-      }
-
-      const result = await backend.exportJava(
-        target.token,
-        packagePath,
-        files,
-        overwrite,
-      );
-      if (!result.written) {
-        setFailure("导出未写入：目标文件冲突，请重试");
+        setPending({
+          token: target.token,
+          packagePath,
+          files,
+          conflicts,
+        });
         return;
       }
-      onExported(result.path);
-      onClose();
+      setBusy(false);
+      await runExport(target.token, packagePath, files, false);
     } catch (error) {
       if (isBackendError(error) && error.code === "cancelled") {
         return;
@@ -119,12 +119,14 @@ export function JavaExportDialog({
   return (
     <div className="modal-backdrop" role="presentation">
       <div
+        ref={dialogRef}
         className="modal export-modal"
         role="dialog"
         aria-modal="true"
-        aria-label="导出 Java 实体"
+        aria-labelledby="export-java-title"
+        tabIndex={-1}
       >
-        <h2>导出 Java 实体</h2>
+        <h2 id="export-java-title">导出 Java 实体</h2>
 
         <div className="export-grid">
           <label>
@@ -165,9 +167,7 @@ export function JavaExportDialog({
           <p>
             {generated.files.length} 个类 → <strong>{packagePath || "（空包名）"}</strong>
           </p>
-          <p className="muted">
-            {generated.files.map((file) => file.className).join("、")}
-          </p>
+          <p className="muted">{generated.files.map((file) => file.className).join("、")}</p>
           {generated.error ? (
             <p className="error-text" role="alert">
               {generated.error}
@@ -180,6 +180,32 @@ export function JavaExportDialog({
           ) : null}
         </div>
 
+        {pending ? (
+          <div className="dialog-confirm" role="alertdialog" aria-label="覆盖确认">
+            <p>
+              目标目录已有 {pending.conflicts.length} 个同名文件（
+              {pending.conflicts.slice(0, 5).join("、")}
+              {pending.conflicts.length > 5 ? "…" : ""}），覆盖？
+            </p>
+            <div className="dialog-confirm-actions">
+              <button type="button" onClick={() => setPending(null)}>
+                取消
+              </button>
+              <button
+                type="button"
+                className="danger"
+                onClick={() => {
+                  const current = pending;
+                  setPending(null);
+                  void runExport(current.token, current.packagePath, current.files, true);
+                }}
+              >
+                覆盖并导出
+              </button>
+            </div>
+          </div>
+        ) : null}
+
         <div className="modal-actions">
           <button type="button" onClick={onClose}>
             取消
@@ -187,7 +213,9 @@ export function JavaExportDialog({
           <button
             type="button"
             className="primary"
-            disabled={busy || generated.error !== null || generated.files.length === 0}
+            disabled={
+              busy || pending !== null || generated.error !== null || generated.files.length === 0
+            }
             onClick={() => void exportNow()}
           >
             选择目录并导出…
