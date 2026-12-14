@@ -1,8 +1,11 @@
 node_modules/
 dist/
+coverage/
 src-tauri/target/
 src-tauri/gen/schemas/
 .DS_Store
+.dsh/
+INDEX.md
 *.local
 *.log
 /*.erd.json
