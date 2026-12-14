@@ -6,6 +6,7 @@ macOS 单机数据库建模工具：在画布上建表、拖 1:N 关系、一键
 
 > 目标平台：macOS（arm64 实测）。Windows / Linux / 多数据库方言不在 v1 范围。
 > English README: [README.en.md](README.en.md)
+> GitHub: <https://github.com/HosheaLi/DBDraw>
 
 ## 功能
 

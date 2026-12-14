@@ -194,7 +194,7 @@ Tauri command（Rust 持有路径 token；前端不传任意路径）
 ## 13. 已知限制与风险（摘要）
 
 - Step 8 正式“重启后到首帧”冷启动尚未在白屏修复后重新测量；此前白屏首帧数值作废，热启动数值不能替代冷启动。
-- 尚无 GitHub 远端 / GitHub release；本机 `origin` 是 Gitea NAS 地址。干净 Mac 安装与 Gatekeeper 流程未在另一台机器复现。
+- GitHub 公开仓库已创建并推送：<https://github.com/HosheaLi/DBDraw>（本地远端名 `github`；`origin` 仍是 Gitea NAS 地址）。GitHub Release 尚未发布；干净 Mac 安装与 Gatekeeper 流程未在另一台机器复现。
 - JPA 复合主键生成多个 `@Id` 的问题（见 §9）。
 - MySQL 9.7.4 为 innovation release；NAS 版本未验证；`dbdraw_test` 账号无库级 DROP/CREATE 权限，verify 脚本按清空库内表处理。
 - `GEOMETRY` + SPATIAL 索引在 MySQL 9.7.4 产生 3674 提示（无 SRID），verify 白名单该警告；v1 模型无 SRID。

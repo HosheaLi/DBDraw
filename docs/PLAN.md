@@ -16,7 +16,7 @@
 | Step 5 MySQL 9 DDL | 完成 | 黄金文件 + `scripts/verify-ddl` 通过；schema v1 已冻结 |
 | Step 6 Java 实体 | 完成 | 三模板 + Lombok + `scripts/verify-java` 通过 |
 | Step 7 自动布局 | 完成 | dagre 零重叠、性能记录在 `docs/perf.md` |
-| Step 8 打包与发布 | 部分完成 | 白屏已修复并可渲染；正式“重启后到首帧”冷启动未复测；尚无 GitHub 远端/release |
+| Step 8 打包与发布 | 部分完成 | 白屏已修复并可渲染；正式“重启后到首帧”冷启动未复测；GitHub 公开仓库已推送，Release 尚未发布 |
 
 ## 1. 目标与非目标
 
@@ -257,4 +257,4 @@ D1 Step0；D2–3 Step1–2；D4–5 Step3；D6 Step4；D7–8 Step5–6；D9 St
 - 画布补充：关系检查器内“+ 添加关系”表单、表名搜索 ↑↓ 选择/Enter 定位/点击外部关闭、新建表自动聚焦表名、节点键盘选中、删除/覆盖确认走 danger 语气。
 - 交互修正：搜索/适配动画遵循 `prefers-reduced-motion`；打开/新建项目后自动适配视口；快捷键不抢输入框原生撤销；导出对话框在输入阶段禁用非法提交。
 - 文档与仓库：`docs/BASELINE.md` 为代码事实基线；`README.md` 为中文主 README，`README.en.md` 为英文版；临时文件不入库（见 `.gitignore`）。
-- 仍未完成：Step 8 正式冷启动复测、GitHub 远端/Release 发布、干净 Mac 安装复现；详见 `.planning/STATE.md` 阻塞与风险。
+- 仍未完成：Step 8 正式冷启动复测、GitHub Release 发布、干净 Mac 安装复现；公开仓库已推送 <https://github.com/HosheaLi/DBDraw>，详见 `.planning/STATE.md` 阻塞与风险。

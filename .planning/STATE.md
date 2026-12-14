@@ -4,7 +4,7 @@
 
 ## 进度
 
-- 当前：**Step 8 部分完成（release 可构建并可渲染；正式冷启动待重启复测；GitHub 远端/release 待发布）**（2026-12-14）。代码事实基线见 `docs/BASELINE.md`，性能记录见 `docs/perf.md`。
+- 当前：**Step 8 部分完成（release 可构建并可渲染；正式冷启动待重启复测；GitHub 公开仓库已推送，GitHub Release 未发布）**（2026-12-14）。代码事实基线见 `docs/BASELINE.md`，性能记录见 `docs/perf.md`。
 - Step 0 证据与本机实测数值：
   - 工具链：`rustc 1.100.1 (20ddd0171 2026-11-25)`、`cargo 1.100.1 (3acc79c0c 2026-11-05)`；Node v26.13.0、pnpm 10.33.0。
   - `pnpm test`：1 个测试文件 / 1 个测试通过。
@@ -99,7 +99,7 @@
   - `PATH="$HOME/.cargo/bin:$PATH" pnpm tauri build` exit 0；`DBDraw.app` **4.49 MiB**、`DBDraw_0.1.0_aarch64.dmg` **2.23 MiB**。
   - `scripts/measure-startup`（未重启系统）：**1107 ms**；这是热启动，不等于计划定义的“重启后到首帧”冷启动。
   - 未重新执行需要本机 MySQL/JDK 的 `scripts/verify-ddl` / `scripts/verify-java`；其 2026-12-09 通过记录保留在上方。
-- 下一步：配置 GitHub 远端并推送（当前本机 `origin` 指向 Gitea NAS，不是 GitHub）；发布前重启机器后用 `scripts/measure-startup` 复测正式冷启动；在干净 Mac 上验证安装/Gatekeeper 步骤。
+- 下一步：已创建并推送 GitHub 公开仓库 <https://github.com/HosheaLi/DBDraw>（远端名 `github`，`origin` 仍为 Gitea NAS）；发布前重启机器后用 `scripts/measure-startup` 复测正式冷启动；在干净 Mac 上验证安装/Gatekeeper 步骤；按需发布 GitHub Release。
 
 ## 决策
 
@@ -174,11 +174,12 @@
 | 2026-12-14 | 临时文件从工作树删除并加入 `.gitignore`；`node_modules` 与 `src-tauri/target` 仅本地保留 | 保持仓库卫生，同时不破坏本地依赖与增量编译缓存 |
 | 2026-12-14 | README 以中文 `README.md` 为主，新增英文 `README.en.md` | 面向 GitHub 读者提供双语入口，中文文档仍为默认 |
 | 2026-12-14 | 本次未提交的 UI/壳层改动与文档一起提交，未推送远端 | 当前改动已通过测试/构建；按全局规则只做本地提交 |
+| 2026-12-14 | 确认后创建公开 GitHub 仓库 `HosheaLi/DBDraw` 并推送 `main` | 用户明确确认公开发布；推送走 SSH 443，保留 Gitea `origin` 不动 |
 
 ## 阻塞
 
 - **Step 8 冷启动**：白屏修复后需要用户再次重启本机后运行 `scripts/measure-startup`；此前 855ms 是白屏首帧，作废；2026-12-14 的 1107ms 是未重启系统的热启动，不能替代正式冷启动。
-- **GitHub 发布**：当前本机 `origin` 指向 `gitea-nas/HosheaLi/DBDraw.git`，尚无 GitHub 远端与 GitHub release；本次已完成仓库/文档/本地提交准备，推送与建仓库需用户提供目标或执行。
+- **GitHub Release**：公开仓库已推送至 <https://github.com/HosheaLi/DBDraw>（远端 `github`，`main` 已同步）；GitHub Release 与 DMG 附件尚未发布。
 - **干净 Mac 安装**：Gatekeeper/未签名安装流程只在本机按文档准备，未在另一台机器复现。
 - MySQL/DDL/Java 无阻塞。MySQL 9.7.4 可用：账号 `dbdraw_test`（临时测试库，凭据在 `~/.my.cnf`，600）；该账号无 DROP/CREATE DATABASE 权限，verify 脚本按“清空库内表”处理。
 

@@ -6,6 +6,7 @@ A local-first macOS database modeling tool: design tables on a canvas, drag 1:N 
 
 > Target platform: macOS (tested on arm64). Windows/Linux and additional SQL dialects are out of scope for v1.
 > 中文 README: [README.md](README.md)
+> GitHub: <https://github.com/HosheaLi/DBDraw>
 
 ## Features
 
