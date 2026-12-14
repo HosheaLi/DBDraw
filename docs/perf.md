@@ -48,3 +48,11 @@
 - 节点尺寸由字段数与折叠状态计算：宽 240px，表头 31px，字段行 20px，折叠/空表摘要 26px。
 - 孤立表（无任何关系）在连通分量下方按 `ceil(sqrt(n))` 列网格排列，行高取该行最高节点。
 - 全量重排只改 `x/y`，一次 `updateProject` = 一条 undo；布局后自动适配窗口。
+
+## 2026-12-14 复测（当前工作树）
+
+- 环境：macOS 27.2.1（arm64）、Node 26.13.0、pnpm 10.33.0、Rust 1.100.1；`pnpm test`（Vitest/jsdom）。
+- 100 表 dagre 布局本次输出：**p50 11.7 ms / p95 14.3 ms / crossings 270**（5 次采样，同一测试多次运行有 9–24 ms 波动；不是 WKWebView 渲染耗时）。
+- 生产构建（`pnpm tauri build`，release）：`DBDraw.app` **4.49 MiB**、`DBDraw_0.1.0_aarch64.dmg` **2.23 MiB**；Vite 前端产物 JS 654.91 kB（gzip 206.25 kB）、CSS 36.07 kB（gzip 6.80 kB）。
+- 启动测量（`scripts/measure-startup`，未重启系统，因此只是热启动）：**1107 ms**；正式“重启后到首帧”冷启动仍需重启复测，不能与白屏时期的 855 ms 混用。
+- 说明：本次复测只记录数值，不改变 `docs/BASELINE.md` 中的布局规则与 `docs/PLAN.md` 的目标。

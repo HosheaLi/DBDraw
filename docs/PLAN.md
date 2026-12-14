@@ -2,6 +2,21 @@
 
 > 状态以 `.planning/STATE.md` 为准。每阶段结束跑完判据命令，把结果（通过/失败、数值）写回 STATE，再进下一阶段。
 > 2026-12-08 按验收意见修订：C1–C3、H2–H15、M1、M3–M17、L1–L8 已纳入；H1（目标-手段/砍范围）与 M2（排期）未纳入，Java 三模板、100 表性能、中间表保持原范围，§7 排期不变。
+> 2026-12-14 复核：代码事实以 `docs/BASELINE.md` 为准；本文记录范围与阶段判据（含历史计划），当前实现与差异见 §10。
+
+## 0. 阶段状态（2026-12-14）
+
+| 阶段 | 状态 | 说明 |
+|---|---|---|
+| Step 0 环境/脚手架 | 完成 | 工具链、骨架、CI、基线均已落盘 |
+| Step 1 模型/撤销/文件 | 完成 | 模型已冻结为 v1；Rust 原子写/草稿/冲突/单实例有测试 |
+| Step 2 表格与字段 | 完成 | 行内编辑、TSV 粘贴、校验、ENUM/索引、删除级联 |
+| Step 3 画布与关系 | 完成 | 拖拽与关系表单、校验、级联、搜索、100 表性能已记录 |
+| Step 4 一键中间表 | 完成 | 预览/命名/校验/撤销一条 |
+| Step 5 MySQL 9 DDL | 完成 | 黄金文件 + `scripts/verify-ddl` 通过；schema v1 已冻结 |
+| Step 6 Java 实体 | 完成 | 三模板 + Lombok + `scripts/verify-java` 通过 |
+| Step 7 自动布局 | 完成 | dagre 零重叠、性能记录在 `docs/perf.md` |
+| Step 8 打包与发布 | 部分完成 | 白屏已修复并可渲染；正式“重启后到首帧”冷启动未复测；尚无 GitHub 远端/release |
 
 ## 1. 目标与非目标
 
@@ -25,7 +40,7 @@ zustand store（唯一真相；快照式 undo，按提交合并）
       │ 纯函数
 DDL / Java / dagre / 粘贴解析 / 类型能力矩阵
       │ Tauri command（Rust 持有会话路径）
-.erd.json（开发期 schemaVersion=0；Step 5 后冻结 1）
+.erd.json（schemaVersion=1，已冻结）
 ```
 
 - 视图不直接改 JSON；所有变更走 store 的 action，便于 undo 与测试。
@@ -36,7 +51,7 @@ DDL / Java / dagre / 粘贴解析 / 类型能力矩阵
 - 草稿：appData 下 `Draft { filePath, baseMtime, baseHash, contentHash, content }`；只有草稿比文件新且 base 匹配时才提示恢复。
 - 生产 CSP 非 null；不使用 `opener`；日志不输出 schema 内容或完整路径。
 
-## 3. 数据模型（开发期 schemaVersion = 0；Step 5 后冻结 1）
+## 3. 数据模型（schemaVersion = 1，已冻结；历史开发期为 0）
 
 - `Project { schemaVersion, name, tables[], relations[] }`
 - `Table { id, name, comment, x, y, fields[], indexes[] }`（`collapsed` 移到 UI store，不进模型/undo）
@@ -52,9 +67,9 @@ DDL / Java / dagre / 粘贴解析 / 类型能力矩阵
 - `unsigned` 只对整数类型有效；FK 复制类型时连同 `unsigned`、`len`、`scale` 一起复制。
 - `defaultKind='string'` 走 `quoteSqlString()` 加单引号；`defaultKind='number'` 只接受数字字面量、不加引号；`defaultKind='expression'` 按类型族限定（时间类型 `CURRENT_*`、`BIT` 的 `b'0'/b'1'`、其他仅 `NULL`）。
 - ID 用 UUID，重命名不改 ID；坐标只存在 `Table` 上；`collapsed` 只存在 UI store。
-- 迁移：`migrate(json)` 按 `schemaVersion` 逐级升级；未知高版本拒绝打开；迁移前写 `.bak.vN`，失败可回滚；每个版本各带 fixture + 测试。
+- 迁移：`migrateProject(raw)` 按 `schemaVersion` 升级；当前 v0→v1 仅提升版本号，未知高版本拒绝打开；Rust 侧迁移前写 `.bak.v<旧版本>`（已存在不覆盖），失败不阻断打开；未来破坏性扩展需 v2 迁移与测试。
 - 文件校验：打开前做 JSON Schema/运行时校验（结构、重复 ID、字段类型、大小上限）；损坏文件给错误对话框，不崩溃。
-- `schemaVersion=0` 是开发期，不承诺兼容；Step 5 真库通过后冻结为 1，之后只增不改。
+- 2026-12-09 真库通过后已冻结为 `schemaVersion=1`；之后只增不改，破坏性变更必须带迁移、迁移前备份与测试。
 
 ## 4. 交互规格（验收即按此逐条过）
 
@@ -148,7 +163,7 @@ v1 只做 `GEOMETRY`；`POINT`/`LINESTRING`/`POLYGON` 等具体空间类型 v1.1
 - MyBatis-Plus：`@TableName("...")`、`@TableId(value="...", type=IdType.AUTO)`（仅自增）、`@TableField("...")`。
 - 命名：表名→PascalCase 类名，列名→lowerCamel 字段名；非字母数字替换 `_`，数字开头前加 `_`，Java 关键字/`record`/`sealed`/`var`/`yield`/`_` 后加 `_`；类名冲突（大小写不敏感）加 `_2`；字段名与 `getClass`/`serialVersionUID` 冲突加 `_`。
 - 包名：`^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$`；拒绝 `..`、空段、Java 关键字。
-- 导出：先算全部类名/文件名，冲突/非法直接报错列出；写临时目录，全部成功后原子替换；覆盖已有文件前确认；`path.resolve` 后必须仍在前缀内。
+- 导出：先算全部类名/文件名，冲突/非法直接报错列出；写暂存目录，逐个备份已有文件后 rename，失败按备份回滚并清理；覆盖已有文件前在对话框内确认；包路径每段校验且 `canonicalize` 后必须仍在所选目录内。
 - Javadoc：`*/`→`*&#47;`，行首 `@`→`&#64;`，`<`/`>`/`&` 转义；表/列注释超长截断。
 - 编译：`plain` 用 `javac -encoding UTF-8 -d /tmp/dbdraw-java`；`jpa`/`mybatis-plus` 把 `jakarta.persistence-api`、`mybatis-plus-annotation` 作为 test 依赖编译生成源码。
 
@@ -172,7 +187,7 @@ v1 只做 `GEOMETRY`；`POINT`/`LINESTRING`/`POLYGON` 等具体空间类型 v1.1
 
 ### Step 1 模型、撤销、文件（1d）
 
-- 模型 v0（§3）、store、按提交合并的快照 undo（上限 100，按字节设上限）、序列化/反序列化、JSON Schema/运行时校验（schema 放 `fixtures/schema/v0.json`，冻结后 v1）、`migrate` 骨架。
+- 模型（当时 v0，现已冻结 v1）、store、按提交合并的快照 undo（上限 100，按字节设上限）、序列化/反序列化、JSON Schema/运行时校验（schema 放 `fixtures/schema/v1.json`，v0 保留历史 fixture）、`migrate`。
 - Rust 文件会话：dialog 返回路径由 Rust 持有；`open/save/save_as` 只接收会话 token；原子写 + `.bak` + fsync + 写后 parse。
 - 草稿（§4）、单实例、mtime/hash 冲突检测、关窗/退出 dirty 拦截；最近路径写配置文件。
 - 判据：`pnpm test` 覆盖 round-trip、undo/redo 边界、未知 schemaVersion 拒绝、重复 ID/损坏 JSON、原子写模拟失败、草稿新于/旧于文件、外部修改冲突；手动 3 表存盘重开一致；`kill -9` 注入后文件可 parse。
@@ -215,7 +230,7 @@ v1 只做 `GEOMETRY`；`POINT`/`LINESTRING`/`POLYGON` 等具体空间类型 v1.1
 
 ### Step 8 打包与发布（0.5d）
 
-- `pnpm tauri build`；体积（`.app`/`.dmg` 分别）、冷启动（定义：重启后到首帧）、空闲内存（app + WebContent）；README（含非目标、粘贴 vs Excel 导入、MySQL 验证步骤、未签名安装、无自动更新）；LICENSE MIT；GitHub release 手动发布。
+- `pnpm tauri build`；体积（`.app`/`.dmg` 分别）、冷启动（定义：重启后到首帧）、空闲内存（app + WebContent）；README（中英文，含非目标、粘贴 vs Excel 导入、MySQL 验证步骤、未签名安装、无自动更新）；LICENSE MIT；GitHub release 手动发布。
 - 判据：上述命令 + `du -h` + `footprint -p <pid>`/`ps` 汇总（记录数值）；干净 Mac 安装步骤可复现；运行时 `lsof -i` 无外联。
 
 ## 7. 排期（10 个工作日 + 缓冲）
@@ -234,3 +249,12 @@ D1 Step0；D2–3 Step1–2；D4–5 Step3；D6 Step4；D7–8 Step5–6；D9 St
 编号来自 2026-12-08 验收清单。已纳入：C1（git 基线 + 安全脚手架）、C2（原子写/草稿/迁移备份）、C3（dbdraw_test/反向 DROP/凭据）、H2–H15、M1、M3–M17、L1–L8。
 
 未纳入：H1（目标-手段/砍范围）、M2（排期）；Java 三模板、100 表性能、中间表与 §7 排期保持原样。
+
+## 10. 实现现状补充（2026-12-14，随 `docs/BASELINE.md` 更新）
+
+- 数据模型已冻结 `schemaVersion: 1`，旧 v0 打开先写 `.bak.v0`；本项目“开发期 0”仅为历史记录。
+- 应用壳补充：macOS 菜单（文件/编辑/视图/窗口/帮助）、`Cmd+N/O/S/Shift+S/F/Z/Shift+Z`、自绘确认/错误/多选/帮助对话框与焦点陷阱、保存前提交当前单元格草稿、窗口标题同步未保存状态、浅/深色与减少动效适配。
+- 画布补充：关系检查器内“+ 添加关系”表单、表名搜索 ↑↓ 选择/Enter 定位/点击外部关闭、新建表自动聚焦表名、节点键盘选中、删除/覆盖确认走 danger 语气。
+- 交互修正：搜索/适配动画遵循 `prefers-reduced-motion`；打开/新建项目后自动适配视口；快捷键不抢输入框原生撤销；导出对话框在输入阶段禁用非法提交。
+- 文档与仓库：`docs/BASELINE.md` 为代码事实基线；`README.md` 为中文主 README，`README.en.md` 为英文版；临时文件不入库（见 `.gitignore`）。
+- 仍未完成：Step 8 正式冷启动复测、GitHub 远端/Release 发布、干净 Mac 安装复现；详见 `.planning/STATE.md` 阻塞与风险。

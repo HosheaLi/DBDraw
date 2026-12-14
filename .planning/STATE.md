@@ -1,10 +1,10 @@
 # STATE — DBDraw
 
-更新时间：2026-12-09 10:37
+更新时间：2026-12-14
 
 ## 进度
 
-- 当前：**Step 8 未通过（白屏已修复，冷启动需重测）**（2026-12-09 10:37）：发布包可正常渲染；用户重启实测 855ms 对应白屏首帧，修复后尚未再次重启复测；GitHub release 无远端。
+- 当前：**Step 8 部分完成（release 可构建并可渲染；正式冷启动待重启复测；GitHub 远端/release 待发布）**（2026-12-14）。代码事实基线见 `docs/BASELINE.md`，性能记录见 `docs/perf.md`。
 - Step 0 证据与本机实测数值：
   - 工具链：`rustc 1.100.1 (20ddd0171 2026-11-25)`、`cargo 1.100.1 (3acc79c0c 2026-11-05)`；Node v26.13.0、pnpm 10.33.0。
   - `pnpm test`：1 个测试文件 / 1 个测试通过。
@@ -87,6 +87,20 @@
   - 回归：`src/model/validation.test.ts` 新增“生成校验器不含 eval/require”断言；`pnpm test` 31 文件 / 188 测试通过。
   - 修复后 release 复测：窗口正常渲染（截图 `/tmp/dbdraw-final.png`）；app 4.43 MiB / dmg 2.14 MiB；空闲内存 app RSS 111,696 KB + WebContent 56,896 KB ≈ **164.6 MiB**；`lsof -nP -i -a -p <app>` exit 1（无 socket）；热启动 **345 ms**。冷启动（重启后到首帧）仍需再次重启复测；用户此前 855 ms 对应白屏，不能算可用首帧。
 
+## 2026-12-14 整理与事实基线
+
+- 临时文件清理：删除根目录 `未命名项目.erd.json`、`INDEX.md`、`.dsh/`、`dist/`，删除根目录/`src/`/`src-tauri/` 的 `.DS_Store`；`.gitignore` 补充 `coverage/`、`.dsh/`、`INDEX.md`（`dist/`、`node_modules/`、`src-tauri/target/`、`.DS_Store`、`/*.erd.json` 原本已忽略）。`node_modules/` 与 `src-tauri/target/` 作为本地依赖/编译缓存保留，不入库。
+- 新增 `docs/BASELINE.md`（当前代码事实基线）；同步更新 `AGENTS.md`、`docs/PLAN.md`、`docs/perf.md`、`README.md`，新增英文 `README.en.md`。
+- 当前工作树包含一批此前未提交的 UI/UX 与壳层改动（macOS 文件/编辑/视图/窗口/帮助菜单、`Cmd+N/O/S/Shift+S/F`、对话框焦点陷阱与 danger 语气、关系检查器“+ 添加关系”、表名搜索 ↑↓/Enter/点击外部关闭、新建表聚焦表名、深色/减少动效适配、样式与图标更新），本次一并纳入基线文档与提交。
+- 本轮验证（2026-12-14）：
+  - `pnpm test`：**31 文件 / 189 测试通过**（布局测试本次 p50 11.7ms / p95 14.3ms / crossings 270）。
+  - `pnpm lint` exit 0；`pnpm build` exit 0（JS 654.91 kB / gzip 206.25 kB；CSS 36.07 kB / gzip 6.80 kB；Vite 有 chunk >500 kB 与 react-compiler-runtime 指令警告）。
+  - `cargo test --manifest-path src-tauri/Cargo.toml`：**12 passed**。
+  - `PATH="$HOME/.cargo/bin:$PATH" pnpm tauri build` exit 0；`DBDraw.app` **4.49 MiB**、`DBDraw_0.1.0_aarch64.dmg` **2.23 MiB**。
+  - `scripts/measure-startup`（未重启系统）：**1107 ms**；这是热启动，不等于计划定义的“重启后到首帧”冷启动。
+  - 未重新执行需要本机 MySQL/JDK 的 `scripts/verify-ddl` / `scripts/verify-java`；其 2026-12-09 通过记录保留在上方。
+- 下一步：配置 GitHub 远端并推送（当前本机 `origin` 指向 Gitea NAS，不是 GitHub）；发布前重启机器后用 `scripts/measure-startup` 复测正式冷启动；在干净 Mac 上验证安装/Gatekeeper 步骤。
+
 ## 决策
 
 | 日期 | 决策 | 理由 |
@@ -156,10 +170,16 @@
 | 2026-12-09 | Step 8 冷启动按用户决定只记录热启动 499ms，不声明 Step 8 通过 | 计划定义冷启动为“重启后到首帧”，未重启就不能用热启动替代 |
 | 2026-12-09 | JSON Schema 校验器改为构建期 Ajv standalone，生产 CSP 不放开 `unsafe-eval` | 白屏根因是 Ajv 运行时 `new Function` 被 CSP 拦截；预编译同时守住“不用 eval”红线 |
 | 2026-12-09 | 修复后 855ms 冷启动作废，需再重启测一次 | 该次首帧是白屏，不能算“可用首帧”；热启动 345ms 不能替代冷启动 |
+| 2026-12-14 | 以 `docs/BASELINE.md` 作为代码事实基线，PLAN 保留阶段判据并补实现现状 | 避免计划文档描述与当前代码脱节；事实、性能、进度各归其文档 |
+| 2026-12-14 | 临时文件从工作树删除并加入 `.gitignore`；`node_modules` 与 `src-tauri/target` 仅本地保留 | 保持仓库卫生，同时不破坏本地依赖与增量编译缓存 |
+| 2026-12-14 | README 以中文 `README.md` 为主，新增英文 `README.en.md` | 面向 GitHub 读者提供双语入口，中文文档仍为默认 |
+| 2026-12-14 | 本次未提交的 UI/壳层改动与文档一起提交，未推送远端 | 当前改动已通过测试/构建；按全局规则只做本地提交 |
 
 ## 阻塞
 
-- **Step 8 冷启动**：白屏修复后需要用户再次重启本机后运行 `scripts/measure-startup`；此前 855ms 是白屏首帧，作废。GitHub release 因仓库无 remote 未发布；干净 Mac 安装步骤未实测。
+- **Step 8 冷启动**：白屏修复后需要用户再次重启本机后运行 `scripts/measure-startup`；此前 855ms 是白屏首帧，作废；2026-12-14 的 1107ms 是未重启系统的热启动，不能替代正式冷启动。
+- **GitHub 发布**：当前本机 `origin` 指向 `gitea-nas/HosheaLi/DBDraw.git`，尚无 GitHub 远端与 GitHub release；本次已完成仓库/文档/本地提交准备，推送与建仓库需用户提供目标或执行。
+- **干净 Mac 安装**：Gatekeeper/未签名安装流程只在本机按文档准备，未在另一台机器复现。
 - MySQL/DDL/Java 无阻塞。MySQL 9.7.4 可用：账号 `dbdraw_test`（临时测试库，凭据在 `~/.my.cnf`，600）；该账号无 DROP/CREATE DATABASE 权限，verify 脚本按“清空库内表”处理。
 
 ## 风险
@@ -176,7 +196,7 @@
 - `fixtures/golden/` 更新依赖 `toMatchFileSnapshot`/`UPDATE_GOLDEN=1`；手工改 golden 必须走真库验证。
 - Step 0 冷启动 862 ms 为构建后首次、非系统重启后测量；Step 8 需按“重启后到首帧”正式复测。
 - Step 1 的 `kill -9` 用“临时文件未 rename”单元测试模拟，未在真机保存瞬间注入信号；Step 1 判据按模拟证据记录。
-- release 体积由 Step 0 的 3.95 MiB 增至 4.30 MiB（dialog/single-instance 插件），Step 8 再按体积线评估。
+- release 体积当前为 `.app` 4.49 MiB / `.dmg` 2.23 MiB（2026-12-14 构建）；后续改动需重新记录并对照体积线。
 - Step 2 允许“红框但模型暂时非法”（如自增未设主键/唯一键、ENUM 未填值）；保存前整体校验与 DDL 拦截在 Step 5 落地。
 - 字段/表删除已提前实现；删除父字段会删除引用它的关系，Step 3 画布删除时需复用同一套 `removeField/removeTable` 级联逻辑。
 - Step 2 删除按钮视觉被用户标注“功能正常但不美观”，留到 UI 打磨阶段调整。
@@ -193,3 +213,4 @@
 - 自动布局是全量重排，会覆盖用户手动拖出来的坐标；目前没有“保留手动坐标”选项（计划未要求）。
 - dagre 布局耗时在测试环境多次运行波动 9–24 ms，受机器负载影响；仅记录数值，未做统计显著性。
 - 节点尺寸为 CSS 估算值；若后续调整表头/行高，需同步 `tableNodeSize`，否则极端长表可能重叠。
+- 2026-12-14 这批未提交的 UI/壳层改动通过了单测、lint、前端构建、Rust 测试与 release 构建；未重新做逐项 GUI 手动回归（菜单/快捷键/焦点陷阱/关系表单/深色模式）。
